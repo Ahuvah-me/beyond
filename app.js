@@ -1,5 +1,5 @@
 // Bring in the storage functions from storage.js
-import { createNote, saveNote, getNote, listNotes, getLatestNote, requestPersistentStorage } from './storage.js';
+import { createNote, saveNote, getNote, listNotes, getLatestNote, requestPersistentStorage, trashNote, restoreNote, purgeNote, listTrash } from './storage.js';
 
 // app.js - the behaviour of Beyond (feature 1: the retractable side panel)
 
@@ -95,7 +95,7 @@ let currentNote = null;          // the note being written (an object made by cr
 let saveTimer = null;            // the id of the waiting timer, so we can cancel it
 let hasUnsavedChanges = false;   // true when the screen holds words the database does not have yet
 let editCount = 0;               // goes up by one on every edit, so we can tell if you typed during a save
-
+let currentNoteIsSaved = false;  // true once this note exists in the database (controls the Delete button)
 // ---- 3. Small helpers ----
 
 // Show a message next to the word count. isError makes it red and announces it to screen readers.
@@ -140,8 +140,12 @@ async function saveNow() {
   currentNote.updatedAt = Date.now();
 
   try {
-    await saveNote(currentNote);
-        renderNoteList();                                  // the list shows the new title, word count and time                    // wait until the database confirms
+    await saveNote(currentNote); // wait until the database confirms
+        renderNoteList();                                  // the list shows the new title, word count and time
+            if (currentNote === noteBeingSaved) {
+              currentNoteIsSaved = true;                       // now the note exists in the database
+              updateDeleteButton();
+    }                    
     // Only call it "Saved" if you did NOT type more while we were saving
         if (currentNote === noteBeingSaved && editsWhenSaveStarted === editCount)  {
       hasUnsavedChanges = false;
@@ -179,11 +183,13 @@ async function startUp() {
   // Block typing until the note has loaded, so loading cannot overwrite words you just typed
   titleInput.readOnly = true;
   bodyInput.readOnly = true;
+  let noteWasSaved = false; // did the note come from the datbase?
 
   try {
     currentNote = await getLatestNote();               // the most recently edited note, or null
     if (currentNote) {
       setStatus('Saved', false);
+      noteWasSaved = true;
     } else {
       currentNote = createNote();                      // a fresh note, NOT saved until you type something
       setStatus('', false);
@@ -195,8 +201,8 @@ async function startUp() {
     setStatus("Saving isn't available here. Your writing won't be kept.", true);
   }
 
-    showNote(currentNote);                               // put the note on the page and fill the list                                  // fill the list in the aside
-
+  showNote(currentNote, noteWasSaved);                 // put the note on the page and fill the list
+  updateTrashButton();                                 // show how many notes are in the trash
   titleInput.readOnly = false;
   bodyInput.readOnly = false;
   bodyInput.focus();                                   // put the cursor in the writing box
@@ -226,6 +232,12 @@ function formatEditedDate(timestamp) {
 // Build the list from the database. It never throws, so a list problem can never look like a failed save.
 async function renderNoteList() {
   try {
+        if (viewMode === 'trash') {                        // the aside is showing the trash, so draw that list instead
+      await renderTrashList();
+      return;
+    }
+
+    listEmptyElement.textContent = 'Nothing here yet. Start writing.';
     const notes = await listNotes();                   // newest edit first, trash left out
 
     noteListElement.textContent = '';                  // empty the list before rebuilding it
@@ -281,10 +293,11 @@ const newNoteButton = document.getElementById('new-note');
 let isSwitching = false;         // true while we are in the middle of changing notes (prevents double clicks)
 
 // Put a note on the page. It does not save anything and does not decide the status message.
-function showNote(note) {
+function showNote(note, isSaved) {
   clearTimeout(saveTimer);                             // no waiting save from the previous note
   currentNote = note;
-  hasUnsavedChanges = false;                           // the screen will match the note exactly
+  currentNoteIsSaved = isSaved;                        // is this note already in the database?
+  updateDeleteButton();                                // the Delete button shows only for saved notes
 
   titleInput.value = note.title;
   bodyInput.value = note.body;
@@ -345,6 +358,7 @@ async function openNote(noteId) {
       return;
     }
     showNote(note);
+    showNote(note, true);
     setStatus('Saved', false);
     closeAsideOnPhone();
     if (!phoneQuery.matches) {
@@ -355,6 +369,8 @@ async function openNote(noteId) {
 
 // Start a fresh page
 async function startNewNote() {
+    setView('notes');                                    // if the trash was showing, go back to your notes
+  showNote(createNote(), false);
   const pageIsEmpty = titleInput.value.trim() === '' && bodyInput.value.trim() === '';
 
   if (pageIsEmpty) {
@@ -380,4 +396,185 @@ noteListElement.addEventListener('click', function (event) {
 });
 
 newNoteButton.addEventListener('click', startNewNote);
+// =====================================================================
+// FEATURE 3, PART C: delete, trash, restore, delete forever
+// =====================================================================
+
+const deleteButton = document.getElementById('delete-note');
+const trashToggle = document.getElementById('trash-toggle');
+const listHeading = document.getElementById('list-heading');
+const confirmDialog = document.getElementById('confirm-dialog');
+const confirmTitle = document.getElementById('confirm-title');
+const confirmMessage = document.getElementById('confirm-message');
+const confirmOk = document.getElementById('confirm-ok');
+
+let viewMode = 'notes';          // which list the aside shows: 'notes' or 'trash'
+
+// The Delete button shows only when the open note exists in the database
+function updateDeleteButton() {
+  deleteButton.hidden = !currentNoteIsSaved;
+}
+
+// The label of the button at the bottom of the aside: "Trash (2)" or "Back to notes"
+async function updateTrashButton() {
+  if (viewMode === 'trash') {
+    trashToggle.textContent = '← Back to notes';
+    return;
+  }
+  try {
+    const trashed = await listTrash();
+    trashToggle.textContent = trashed.length > 0 ? 'Trash (' + trashed.length + ')' : 'Trash';
+  } catch (error) {
+    console.error('Could not count the trash:', error);
+  }
+}
+
+// Switch the aside between 'notes' and 'trash'
+function setView(mode) {
+  viewMode = mode;
+  listHeading.hidden = mode !== 'trash';               // the "Trash" heading shows only in the trash view
+  renderNoteList();                                    // draws the list that matches viewMode
+  updateTrashButton();
+}
+
+// Draw the trash list. Each row has Restore and Delete forever buttons.
+async function renderTrashList() {
+  const notes = await listTrash();
+
+  noteListElement.textContent = '';
+  listEmptyElement.textContent = 'The trash is empty.';
+  listEmptyElement.hidden = notes.length > 0;
+
+  for (const note of notes) {
+    const item = document.createElement('li');
+    const box = document.createElement('div');
+    box.className = 'trash-item';
+
+    const title = document.createElement('span');
+    title.className = 'note-item-title';
+    title.textContent = note.title.trim() || 'Untitled';
+
+    const meta = document.createElement('span');
+    meta.className = 'note-item-meta';
+    meta.textContent = 'Deleted ' + formatEditedDate(note.deletedAt || note.updatedAt);
+
+    const actions = document.createElement('div');
+    actions.className = 'trash-actions';
+
+    const restoreButton = document.createElement('button');
+    restoreButton.type = 'button';
+    restoreButton.className = 'trash-action';
+    restoreButton.textContent = 'Restore';
+    restoreButton.dataset.action = 'restore';
+    restoreButton.dataset.noteId = note.id;
+
+    const purgeButton = document.createElement('button');
+    purgeButton.type = 'button';
+    purgeButton.className = 'trash-action trash-action-danger';
+    purgeButton.textContent = 'Delete forever';
+    purgeButton.dataset.action = 'purge';
+    purgeButton.dataset.noteId = note.id;
+
+    actions.appendChild(restoreButton);
+    actions.appendChild(purgeButton);
+    box.appendChild(title);
+    box.appendChild(meta);
+    box.appendChild(actions);
+    item.appendChild(box);
+    noteListElement.appendChild(item);
+  }
+}
+
+// Ask a yes/no question in the dialog box. Gives back a promise of true (confirmed) or false (cancelled).
+function askToConfirm(title, message, confirmLabel, isDangerous) {
+  return new Promise(function (resolve) {
+    confirmTitle.textContent = title;
+    confirmMessage.textContent = message;
+    confirmOk.textContent = confirmLabel;
+    confirmOk.className = isDangerous ? 'button button-danger' : 'button button-primary';
+
+    confirmDialog.returnValue = '';                    // forget the answer from last time
+    // The 'close' event fires on a button, on Escape, anything. { once: true } removes the listener after one use.
+    confirmDialog.addEventListener('close', function () {
+      resolve(confirmDialog.returnValue === 'ok');     // only the "ok" button counts as yes
+    }, { once: true });
+
+    confirmDialog.showModal();                         // dims the page and puts the box on top
+  });
+}
+
+// The Delete button: ask, then move the open note to the trash
+async function moveCurrentNoteToTrash() {
+  if (!currentNote || !currentNoteIsSaved || isSwitching) {
+    return;
+  }
+
+  const name = titleInput.value.trim() || 'Untitled';
+  const sure = await askToConfirm(
+    'Move to trash?',
+    '"' + name + '" will move to the trash. You can restore it from there.',
+    'Move to trash',
+    false
+  );
+  if (!sure) {
+    return;                                            // cancelled: nothing changes
+  }
+
+  // switchNotes saves any waiting words FIRST, so the trashed copy holds your latest text
+  await switchNotes(async function () {
+    try {
+      await trashNote(currentNote.id);
+      const next = await getLatestNote();              // open the most recently edited remaining note...
+      if (next) {
+        showNote(next, true);
+      } else {
+        showNote(createNote(), false);                 // ...or a blank page if that was the last one
+      }
+      setStatus('Moved to trash', false);
+      updateTrashButton();
+    } catch (error) {
+      console.error('Could not move to trash:', error);
+      setStatus("Couldn't move it to the trash.", true);
+    }
+  });
+}
+
+// Restore and Delete forever (one listener for the whole list again: event delegation)
+noteListElement.addEventListener('click', async function (event) {
+  const actionButton = event.target.closest('.trash-action');
+  if (!actionButton) {
+    return;
+  }
+
+  const noteId = actionButton.dataset.noteId;
+
+  try {
+    if (actionButton.dataset.action === 'restore') {
+      await restoreNote(noteId);
+    } else if (actionButton.dataset.action === 'purge') {
+      const name = actionButton.closest('.trash-item').querySelector('.note-item-title').textContent;
+      const sure = await askToConfirm(
+        'Delete forever?',
+        '"' + name + '" will be erased for good. This cannot be undone.',
+        'Delete forever',
+        true
+      );
+      if (!sure) {
+        return;
+      }
+      await purgeNote(noteId);
+    }
+    renderNoteList();                                  // redraw the trash list (the note is gone from it)
+    updateTrashButton();
+  } catch (error) {
+    console.error('Trash action failed:', error);
+    setStatus("Couldn't do that. Please try again.", true);
+  }
+});
+
+deleteButton.addEventListener('click', moveCurrentNoteToTrash);
+
+trashToggle.addEventListener('click', function () {
+  setView(viewMode === 'trash' ? 'notes' : 'trash');
+});
 startUp();

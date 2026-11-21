@@ -136,3 +136,88 @@ export async function requestPersistentStorage() {
     return false;
   }
 }
+// ---- 9. Changing ONE existing note safely ----
+// Reads the note, lets `makeChanges` edit it, and writes it back, all inside ONE transaction.
+// Why one transaction: nobody can change the note between our read and our write.
+async function changeNote(id, makeChanges) {
+  const database = await openDatabase();
+
+  return new Promise(function (resolve, reject) {
+    const transaction = database.transaction(STORE_NAME, 'readwrite');
+    const store = transaction.objectStore(STORE_NAME);
+    const request = store.get(id);                     // step 1: read the note
+    let changedNote = null;
+
+    request.onsuccess = function () {
+      const note = request.result;
+      if (!note) {
+        return;                                        // no such note: nothing to change
+      }
+      makeChanges(note);                               // step 2: change it in memory
+      store.put(note);                                 // step 3: write it back (still inside the same transaction)
+      changedNote = note;
+    };
+
+    transaction.oncomplete = function () {
+      resolve(changedNote);                            // the changed note, or null if it did not exist
+    };
+    transaction.onerror = function () {
+      reject(transaction.error);
+    };
+    transaction.onabort = function () {
+      reject(transaction.error);
+    };
+  });
+}
+
+// ---- 10. Moving a note to the trash (it can be brought back) ----
+export function trashNote(id) {
+  return changeNote(id, function (note) {
+    const now = Date.now();
+    note.deleted = true;                               // the trash marker
+    note.deletedAt = now;                              // when it went to the trash
+    note.updatedAt = now;                              // a change, so sync (Version 2) will notice it
+  });
+}
+
+// ---- 11. Bringing a note back from the trash ----
+export function restoreNote(id) {
+  return changeNote(id, function (note) {
+    const now = Date.now();
+    note.deleted = false;
+    note.deletedAt = null;
+    note.updatedAt = now;
+  });
+}
+
+// ---- 12. Deleting forever: erase the words but keep a small empty record ----
+// Version 2 sync needs the record, so other devices learn the note was deleted.
+export function purgeNote(id) {
+  return changeNote(id, function (note) {
+    note.title = '';
+    note.body = '';
+    note.deleted = true;
+    note.purged = true;                                // "erased for good": never shown anywhere
+    note.updatedAt = Date.now();
+  });
+}
+
+// ---- 13. The notes in the trash (most recently deleted first) ----
+export async function listTrash() {
+  const database = await openDatabase();
+
+  return new Promise(function (resolve, reject) {
+    const transaction = database.transaction(STORE_NAME, 'readonly');
+    const request = transaction.objectStore(STORE_NAME).getAll();
+
+    transaction.oncomplete = function () {
+      const notes = request.result
+        .filter(function (note) { return note.deleted && !note.purged; })       // in the trash, not erased
+        .sort(function (a, b) { return (b.deletedAt || 0) - (a.deletedAt || 0); });
+      resolve(notes);
+    };
+    transaction.onerror = function () {
+      reject(transaction.error);
+    };
+  });
+}

@@ -19,12 +19,16 @@
 
       <input type="search" class="search" id="search" placeholder="Search your writing" aria-label="Search your writing" autocomplete="off">
 
+      <h2 class="list-heading" id="list-heading" hidden>Trash</h2>
+
       <!-- The list of saved notes. JavaScript fills it from the database (see renderNoteList in app.js). -->
       <ul class="note-list" id="note-list"></ul>
 
       <!-- Shown instead of the list when there are no notes yet. "hidden" keeps it out of sight until needed. -->
       <p class="list-empty" id="list-empty" hidden>Nothing here yet. Start writing.</p>
       </ul>
+          <!-- Switches the list between your notes and the trash -->
+      <button type="button" class="trash-toggle" id="trash-toggle">Trash</button>  
     </aside>
 
     <!-- BACKDROP: a see-through sheet behind the panel on phones. Tapping it closes the panel. -->
@@ -41,6 +45,12 @@
           </svg>
         </button>
         <p id="greeting" class="greeting">It's all about the mind.</p>
+       <!-- Hidden until a SAVED note is open. A trash can icon drawn with SVG lines. -->
+        <button type="button" class="delete-button" id="delete-note" aria-label="Move this note to the trash" title="Move to trash" hidden>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+            <path d="M4 7h16M9 7V4h6v3M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </button>
       </header>
 
       <section class="editor" aria-label="Writing area">
@@ -55,7 +65,18 @@
     </main>
 
   </div>
-
+  <!-- The question box. <dialog> is built into the browser: showModal() dims the page, traps the keyboard and handles Escape. -->
+  <dialog class="dialog" id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+    <!-- method="dialog": pressing a button closes the dialog and stores that button's value in dialog.returnValue -->
+    <form method="dialog">
+      <h2 class="dialog-title" id="confirm-title"></h2>
+      <p class="dialog-message" id="confirm-message"></p>
+      <div class="dialog-buttons">
+        <button type="submit" value="cancel" class="button button-quiet" autofocus>Cancel</button>
+        <button type="submit" value="ok" class="button button-primary" id="confirm-ok"></button>
+      </div>
+    </form>
+  </dialog>
   <script type="module" src="app.js"></script>
 </body>
 </html>
