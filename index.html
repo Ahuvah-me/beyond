@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Beyond</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- .app is the one big container. JavaScript adds or removes the class "sidebar-closed" on it. -->
+  <div class="app" id="app">
+
+    <!-- ASIDE: the panel that can retract. "aside" means side content related to the page. -->
+    <aside class="sidebar" id="sidebar" aria-label="Your notes">
+      <div class="sidebar-top">
+        <h1 class="app-name">Beyond</h1>
+        <button type="button" class="new-note" id="new-note">+ New note</button>
+      </div>
+
+      <input type="search" class="search" id="search" placeholder="Search your writing" aria-label="Search your writing" autocomplete="off">
+
+      <!-- Placeholder notes. In feature 3 JavaScript will fill this list from your saved notes. -->
+      <ul class="note-list">
+        <li class="note-item is-active">
+          <span class="note-item-title">Untitled</span>
+          <span class="note-item-meta"></span>
+        </li>
+      </ul>
+    </aside>
+
+    <!-- BACKDROP: a see-through sheet behind the panel on phones. Tapping it closes the panel. -->
+    <div class="backdrop" id="backdrop"></div>
+
+    <!-- MAIN: everything that stays when the panel is hidden -->
+    <main class="main">
+      <header class="topbar">
+        <!-- This button lives in MAIN, not in the aside, so it is still there when the aside is hidden. -->
+        <button type="button" class="toggle" id="sidebar-toggle" aria-controls="sidebar" aria-expanded="true" aria-label="Hide notes panel">
+          <!-- An SVG is a picture made of shapes. These three lines draw a "menu" icon. -->
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+            <path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+          </svg>
+        </button>
+        <p id="greeting" class="greeting">It's all about the mind.</p>
+      </header>
+
+      <section class="editor" aria-label="Writing area">
+        <input id="note-title" class="note-title" type="text" placeholder="Title your thoughts" aria-label="Title" autocomplete="off">
+        <textarea id="note-body" class="note-body" placeholder="Engage your mind" aria-label="Your writing"></textarea>
+      </section>
+    </main>
+
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+# Operating system clutter
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Personal editor settings
+.vscode/
+
+# Secrets: we will never commit these
+.env

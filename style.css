@@ -1,0 +1,318 @@
+/* ==========================================================
+   style.css  -  the look of Beyond
+   Your design settings live in the :root block below.
+   ========================================================== */
+
+:root {
+  /* Colours */
+  --page-background: #f6f1e7;       /* behind the writing area */
+  --sidebar-background: #efe7d6;    /* the side panel */
+  --paper-background: #fffdf8;      /* the paper you write on */
+  --active-background: #f1e3cf;     /* the note that is open */
+  --text-colour: #2b2620;
+  --soft-text-colour: #8a8174;
+  --line-colour: #e4dccb;
+  --accent-colour: #8a5a2b;         /* the brown button */
+  --accent-text-colour: #ffffff;    /* text on the brown button */
+
+  /* Fonts */
+  --heading-font: Georgia, "Times New Roman", serif;
+  --writing-font: Georgia, "Times New Roman", serif;
+  --writing-size: 1.125rem;
+
+  /* Sizes */
+  --sidebar-width: 18rem;           /* how wide the side panel is */
+  --paper-max-width: none;          /* "none" = fill the page. Try 60rem for a narrower sheet */
+  --corner-roundness: 12px;
+  --slide-speed: 0.25s;             /* how fast the panel slides */
+}
+
+/* ----------------------------------------------------------
+   Base
+   ---------------------------------------------------------- */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page-background);
+  color: var(--text-colour);
+  font-family: var(--writing-font);
+}
+
+/* Buttons and inputs do not inherit the font, so we ask them to. */
+button,
+input,
+textarea {
+  font-family: inherit;
+}
+
+/* ----------------------------------------------------------
+   The app: side panel + main area, side by side
+   ---------------------------------------------------------- */
+.app {
+  display: flex;                    /* children (aside, backdrop, main) in a row */
+  height: 100vh;                    /* exactly the screen tall... */
+  height: 100dvh;                   /* ...and on phones, the visible height (browsers that know dvh use this line) */
+  overflow: hidden;                 /* nothing may stick out and scroll the whole page */
+}
+
+/* ----------------------------------------------------------
+   The side panel (aside)
+   ---------------------------------------------------------- */
+.sidebar {
+  width: var(--sidebar-width);
+  flex-shrink: 0;                   /* never let the main area squash the panel */
+  background: var(--sidebar-background);
+  border-right: 1px solid var(--line-colour);
+  padding: 1.25rem 1rem;
+  display: flex;
+  flex-direction: column;           /* top row, search, list: top to bottom */
+  gap: 1rem;
+  overflow-y: auto;                 /* a long list scrolls inside the panel */
+}
+
+.sidebar-top {
+  display: flex;
+  justify-content: space-between;   /* name on the left, button on the right */
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.app-name {
+  margin: 0;
+  font-family: var(--heading-font);
+  font-size: 1.4rem;
+}
+
+.new-note {
+  border: none;
+  border-radius: 999px;             /* a huge radius makes a pill shape */
+  background: var(--accent-colour);
+  color: var(--accent-text-colour);
+  padding: 0.55rem 0.9rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.search {
+  width: 100%;
+  border: 1px solid var(--line-colour);
+  border-radius: 999px;
+  background: var(--paper-background);
+  color: var(--text-colour);
+  padding: 0.65rem 1rem;
+  font-size: 1rem;
+}
+
+.note-list {
+  list-style: none;                 /* remove the bullet dots */
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.note-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.75rem;
+  border: 1px solid transparent;    /* invisible now, so the active one does not shift when it gets a colour */
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.note-item.is-active {
+  background: var(--active-background);
+  border-color: var(--line-colour);
+}
+
+.note-item-title {
+  font-weight: bold;
+}
+
+.note-item-meta,
+.note-item-preview {
+  font-size: 0.85rem;
+  color: var(--soft-text-colour);
+}
+
+/* ----------------------------------------------------------
+   Phone-only backdrop (hidden until needed)
+   ---------------------------------------------------------- */
+.backdrop {
+  display: none;
+}
+
+/* ----------------------------------------------------------
+   The main area
+   ---------------------------------------------------------- */
+.main {
+  flex: 1;                          /* take all the space the panel leaves */
+  min-width: 0;                     /* allow shrinking below the content's natural width */
+  display: flex;
+  flex-direction: column;           /* top bar above the paper */
+  padding: 1rem;
+  gap: 0.75rem;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.toggle {
+  display: grid;                    /* a quick way to centre the icon inside */
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--line-colour);
+  border-radius: 999px;
+  background: var(--paper-background);
+  color: var(--text-colour);
+  cursor: pointer;
+}
+
+.greeting {
+  margin: 0;
+  color: var(--soft-text-colour);
+  font-style: italic;
+}
+
+/* ----------------------------------------------------------
+   The paper
+   ---------------------------------------------------------- */
+.editor {
+  flex: 1;                          /* fill the height left under the top bar */
+  min-height: 0;                    /* allow the inner writing box to scroll instead of growing the page */
+  width: 100%;
+  max-width: var(--paper-max-width);
+  margin: 0 auto;                   /* centred if you set a max width */
+  display: flex;
+  flex-direction: column;
+  background: var(--paper-background);
+  border: 1px solid var(--line-colour);
+  border-radius: var(--corner-roundness);
+  padding: 1.25rem;
+}
+
+.editor:focus-within {
+  border-color: var(--soft-text-colour);
+}
+
+.note-title,
+.note-body {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-colour);
+  font-family: var(--writing-font);
+}
+
+.note-title {
+  font-size: 1.5rem;
+  padding-bottom: 0.75rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--line-colour);
+}
+
+.note-body {
+  flex: 1;
+  min-height: 0;                    /* lets this box scroll inside the paper */
+  resize: none;
+  font-size: var(--writing-size);
+  line-height: 1.7;
+}
+
+.note-title::placeholder,
+.note-body::placeholder {
+  color: var(--soft-text-colour);
+}
+
+/* ----------------------------------------------------------
+   Retracting the panel on a laptop or tablet
+   JavaScript adds .sidebar-closed to .app
+   ---------------------------------------------------------- */
+.app.animated .sidebar {
+  transition: margin-left var(--slide-speed) ease;
+}
+
+.app.sidebar-closed .sidebar {
+  margin-left: calc(-1 * var(--sidebar-width));   /* slide the panel off to the left, out of the layout */
+  visibility: hidden;               /* hidden panels must not be reachable with the Tab key */
+}
+
+/* Hide only AFTER the slide ends (the 0s means "no fade", the delay waits for the slide) */
+.app.animated.sidebar-closed .sidebar {
+  transition: margin-left var(--slide-speed) ease,
+              visibility 0s linear var(--slide-speed);
+}
+
+/* ----------------------------------------------------------
+   Phones: the panel floats OVER the writing area
+   ---------------------------------------------------------- */
+@media (max-width: 699px) {
+  .sidebar {
+    position: fixed;                /* take it out of the row and pin it to the screen */
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 20;                    /* above the main area */
+    width: min(var(--sidebar-width), 85vw);
+    box-shadow: 0 0 30px rgba(0, 0, 0, 0.2);
+    transition: none;
+  }
+
+  /* On phones we slide with transform, so cancel the laptop's margin trick */
+  .app.sidebar-closed .sidebar,
+  .app.animated.sidebar-closed .sidebar {
+    margin-left: 0;
+    transform: translateX(-105%);
+  }
+
+  .app.animated .sidebar {
+    transition: transform var(--slide-speed) ease,
+                visibility 0s linear 0s;
+  }
+
+  .app.animated.sidebar-closed .sidebar {
+    transition: transform var(--slide-speed) ease,
+                visibility 0s linear var(--slide-speed);
+  }
+
+  /* A dark sheet behind the open panel; tapping it closes the panel */
+  .app:not(.sidebar-closed) .backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;                       /* top, right, bottom, left all 0 = cover the screen */
+    z-index: 10;                    /* above the main area, below the panel */
+    background: rgba(0, 0, 0, 0.35);
+  }
+}
+
+/* ----------------------------------------------------------
+   Respect people who turn animations off in their device settings
+   ---------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .app.animated .sidebar {
+    transition: none !important;
+  }
+}
+
+/* ----------------------------------------------------------
+   Wider screens: a little more room
+   ---------------------------------------------------------- */
+@media (min-width: 700px) {
+  .main {
+    padding: 1.25rem 1.5rem;
+  }
+
+  .editor {
+    padding: 2rem 2.5rem;
+  }
+}
