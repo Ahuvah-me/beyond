@@ -13,7 +13,8 @@
   --soft-text-colour: #8a8174;
   --line-colour: #e4dccb;
   --accent-colour: #8a5a2b;         /* the brown button */
-  --accent-text-colour: #ffffff;    /* text on the brown button */
+  --accent-text-colour: #ffffff;
+  --error-colour:#b3261e;    /* message when something goes wrong */
 
   /* Fonts */
   --heading-font: Georgia, "Times New Roman", serif;
@@ -115,19 +116,44 @@ textarea {
   gap: 0.5rem;
 }
 
+/* Each row in the list is a real button, so the keyboard and screen readers can use it */
 .note-item {
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
+  width: 100%;                      /* fill the row */
   padding: 0.75rem;
   border: 1px solid transparent;    /* invisible now, so the active one does not shift when it gets a colour */
   border-radius: 10px;
+  background: transparent;
+  color: inherit;                   /* buttons do not inherit text colour or font by default */
+  font: inherit;
+  text-align: left;                 /* buttons centre their text by default */
   cursor: pointer;
+}
+
+.note-item:hover {
+  background: var(--active-background);
+}
+
+.note-item:focus-visible {
+  outline: 2px solid var(--accent-colour);
+  outline-offset: 2px;
 }
 
 .note-item.is-active {
   background: var(--active-background);
   border-color: var(--line-colour);
+}
+
+/* Long titles and previews are cut with "..." instead of wrapping or overflowing */
+.note-item-title,
+.note-item-meta,
+.note-item-preview {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .note-item-title {
@@ -140,6 +166,12 @@ textarea {
   color: var(--soft-text-colour);
 }
 
+.list-empty {
+  margin: 0;
+  padding: 0 0.25rem;
+  color: var(--soft-text-colour);
+  font-style: italic;
+}
 /* ----------------------------------------------------------
    Phone-only backdrop (hidden until needed)
    ---------------------------------------------------------- */
@@ -232,6 +264,23 @@ textarea {
 .note-title::placeholder,
 .note-body::placeholder {
   color: var(--soft-text-colour);
+}
+/* The quiet line under the writing: save status and word count */
+.editor-footer {
+  display: flex;
+  justify-content: flex-end;        /* push both items to the right */
+  gap: 1rem;
+  padding-top: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--soft-text-colour);
+}
+
+.word-count {
+  font-variant-numeric: tabular-nums;   /* digits all the same width, so the count does not jitter */
+}
+
+.save-status.is-error {
+  color: var(--error-colour);
 }
 
 /* ----------------------------------------------------------

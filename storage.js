@@ -1,0 +1,138 @@
+// storage.js - the ONLY file that talks to IndexedDB (the database inside the browser).
+// The rest of the app calls the functions exported at the bottom and never touches the database itself.
+// Later, when sync arrives in Version 2, only this file has to change.
+
+// ---- 1. Settings: names we use in several places ----
+const DB_NAME = 'beyond';      // the name of our database
+const DB_VERSION = 1;          // the version of its structure; raise it when the structure changes
+const STORE_NAME = 'notes';    // the "table" inside the database where notes live (called an object store)
+
+// ---- 2. Opening the database ----
+// We open the database ONCE and keep the promise, so every function reuses the same connection.
+let databasePromise = null;
+
+function openDatabase() {
+  if (databasePromise) {
+    return databasePromise;                        // already opening or open: reuse it
+  }
+
+  // A Promise is "a value that will arrive later". Opening a database takes time,
+  // so we return a promise and fill it in when the browser is ready.
+  databasePromise = new Promise(function (resolve, reject) {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);   // ask the browser to open (or create) the database
+
+    // Runs only when the database is brand new, or when DB_VERSION is higher than the stored one.
+    // This is the only place where we may create or change object stores.
+    request.onupgradeneeded = function () {
+      const database = request.result;
+      // keyPath 'id' means: each note is found by its "id" property (the primary key, like a row's unique number)
+      database.createObjectStore(STORE_NAME, { keyPath: 'id' });
+    };
+
+    request.onsuccess = function () {
+      resolve(request.result);                     // the open database connection
+    };
+
+    request.onerror = function () {
+      databasePromise = null;                      // forget the failure so a later call can try again
+      reject(request.error);
+    };
+  });
+
+  return databasePromise;
+}
+
+// ---- 3. Making a new, empty note ----
+// This does NOT save it. It only builds the object. Saving is a separate step (saveNote).
+export function createNote() {
+  const now = Date.now();                          // milliseconds since 1 Jan 1970: a plain number that sorts and compares easily
+  return {
+    id: crypto.randomUUID(),                       // a random unique code made on this device, e.g. "3b241101-e2bb-4255-8caf-4136c566a962"
+    title: '',
+    body: '',
+    format: 'text',                                // lets step 5 add richer formats without breaking old notes
+    createdAt: now,
+    updatedAt: now,                                // sync (Version 2) uses this to know which copy is newer
+    deleted: false                                 // the trash marker: true means "in the trash", not erased
+  };
+}
+
+// ---- 4. Saving a note (insert if new, replace if it exists) ----
+export async function saveNote(note) {
+  const database = await openDatabase();           // wait until the database is open
+
+  return new Promise(function (resolve, reject) {
+    // A transaction is a group of operations that either ALL succeed or ALL fail.
+    // 'readwrite' means we are going to change data.
+    const transaction = database.transaction(STORE_NAME, 'readwrite');
+    transaction.objectStore(STORE_NAME).put(note); // put = add the note, or overwrite the one with the same id
+
+    // We wait for the whole transaction to COMPLETE, which means the data is really committed,
+    // not just handed over. Only then do we tell the caller "saved".
+    transaction.oncomplete = function () {
+      resolve(note);
+    };
+    transaction.onerror = function () {
+      reject(transaction.error);
+    };
+    transaction.onabort = function () {
+      reject(transaction.error);                   // for example when storage is full
+    };
+  });
+}
+
+// ---- 5. Reading one note by its id ----
+export async function getNote(id) {
+  const database = await openDatabase();
+
+  return new Promise(function (resolve, reject) {
+    const transaction = database.transaction(STORE_NAME, 'readonly');   // only reading, so 'readonly'
+    const request = transaction.objectStore(STORE_NAME).get(id);        // a lookup by primary key
+
+    transaction.oncomplete = function () {
+      resolve(request.result || null);             // the note, or null if there is no note with that id
+    };
+    transaction.onerror = function () {
+      reject(transaction.error);
+    };
+  });
+}
+
+// ---- 6. Reading all notes (newest edit first, trash left out) ----
+export async function listNotes() {
+  const database = await openDatabase();
+
+  return new Promise(function (resolve, reject) {
+    const transaction = database.transaction(STORE_NAME, 'readonly');
+    const request = transaction.objectStore(STORE_NAME).getAll();       // every record in the store, as an array
+
+    transaction.oncomplete = function () {
+      const notes = request.result
+        .filter(function (note) { return !note.deleted; })              // keep notes that are NOT in the trash
+        .sort(function (a, b) { return b.updatedAt - a.updatedAt; });   // bigger (newer) number first
+      resolve(notes);
+    };
+    transaction.onerror = function () {
+      reject(transaction.error);
+    };
+  });
+}
+
+// ---- 7. The note we should open when the app starts ----
+export async function getLatestNote() {
+  const notes = await listNotes();
+  return notes.length > 0 ? notes[0] : null;       // the first one is the newest, or null if there are none yet
+}
+
+// ---- 8. Ask the browser not to clear our data when the device is short of space ----
+// This is a request, not a command. The browser may say no, which is why backup (step 7) exists.
+export async function requestPersistentStorage() {
+  if (!navigator.storage || !navigator.storage.persist) {
+    return false;                                  // this browser has no such feature
+  }
+  try {
+    return await navigator.storage.persist();      // true if granted
+  } catch (error) {
+    return false;
+  }
+}

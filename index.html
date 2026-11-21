@@ -19,8 +19,11 @@
 
       <input type="search" class="search" id="search" placeholder="Search your writing" aria-label="Search your writing" autocomplete="off">
 
-      <!-- Placeholder notes. In feature 3 JavaScript will fill this list from your saved notes. -->
-      <ul class="note-list">
+      <!-- The list of saved notes. JavaScript fills it from the database (see renderNoteList in app.js). -->
+      <ul class="note-list" id="note-list"></ul>
+
+      <!-- Shown instead of the list when there are no notes yet. "hidden" keeps it out of sight until needed. -->
+      <p class="list-empty" id="list-empty" hidden>Nothing here yet. Start writing.</p>
         <li class="note-item is-active">
           <span class="note-item-title">Untitled</span>
           <span class="note-item-meta"></span>
@@ -47,11 +50,16 @@
       <section class="editor" aria-label="Writing area">
         <input id="note-title" class="note-title" type="text" placeholder="Title your thoughts" aria-label="Title" autocomplete="off">
         <textarea id="note-body" class="note-body" placeholder="Engage your mind" aria-label="Your writing"></textarea>
+        <!-- A quiet line under the writing: save status on the left of the count -->
+        <footer class="editor-footer">
+          <span id="save-status" class="save-status"></span>
+          <span id="word-count" class="word-count">0 words</span>
+        </footer>
       </section>
     </main>
 
   </div>
 
-  <script src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

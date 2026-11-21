@@ -1,3 +1,6 @@
+// Bring in the storage functions from storage.js
+import { createNote, saveNote, getNote, listNotes, getLatestNote, requestPersistentStorage } from './storage.js';
+
 // app.js - the behaviour of Beyond (feature 1: the retractable side panel)
 
 // ---- 1. Grab the elements we need, once, and give them names ----
@@ -75,3 +78,200 @@ setSidebarOpen(getStartingState());                // set the starting state wit
 requestAnimationFrame(function () {
   app.classList.add('animated');                   // ...then switch animations on for later clicks
 });
+// =====================================================================
+// FEATURE 2: notes that stay (autosave, word count, save status)
+// =====================================================================
+
+// ---- 1. The things on the page we need ----
+const titleInput = document.getElementById('note-title');
+const bodyInput = document.getElementById('note-body');
+const statusElement = document.getElementById('save-status');
+const wordCountElement = document.getElementById('word-count');
+
+// ---- 2. Settings and memory (variables that change while the app runs) ----
+const SAVE_DELAY_MS = 800;       // wait this long after the last keystroke before saving
+
+let currentNote = null;          // the note being written (an object made by createNote or loaded from the database)
+let saveTimer = null;            // the id of the waiting timer, so we can cancel it
+let hasUnsavedChanges = false;   // true when the screen holds words the database does not have yet
+let editCount = 0;               // goes up by one on every edit, so we can tell if you typed during a save
+
+// ---- 3. Small helpers ----
+
+// Show a message next to the word count. isError makes it red and announces it to screen readers.
+function setStatus(message, isError) {
+  statusElement.textContent = message;
+  statusElement.classList.toggle('is-error', Boolean(isError));
+  if (isError) {
+    statusElement.setAttribute('role', 'alert');      // screen readers read it out at once
+  } else {
+    statusElement.removeAttribute('role');            // normal status stays silent so it does not chatter
+  }
+}
+
+// Count the words in a piece of text
+function countWords(text) {
+  const trimmed = text.trim();                         // remove spaces and line breaks at both ends
+  if (trimmed === '') {
+    return 0;                                          // splitting an empty string would wrongly give 1
+  }
+  return trimmed.split(/\s+/).length;                  // /\s+/ = "one or more whitespace characters in a row"
+}
+
+function updateWordCount() {
+  const count = countWords(bodyInput.value);
+  // toLocaleString puts thousands separators in (1,234); the word is "word" only for exactly 1
+  wordCountElement.textContent = count.toLocaleString() + (count === 1 ? ' word' : ' words');
+}
+
+// ---- 4. Saving ----
+async function saveNow() {
+  clearTimeout(saveTimer);                             // a save is happening now, so cancel any waiting timer
+  if (!hasUnsavedChanges || !currentNote) {
+    return;                                            // nothing new to save
+  }
+
+  const editsWhenSaveStarted = editCount;              // remember how many edits existed at this moment
+
+  // Copy what is on the screen into the note object
+  currentNote.title = titleInput.value;
+  currentNote.body = bodyInput.value;
+  currentNote.updatedAt = Date.now();
+
+  try {
+    await saveNote(currentNote);
+        renderNoteList();                                  // the list shows the new title, word count and time                    // wait until the database confirms
+    // Only call it "Saved" if you did NOT type more while we were saving
+    if (editsWhenSaveStarted === editCount) {
+      hasUnsavedChanges = false;
+      setStatus('Saved', false);
+    }
+  } catch (error) {
+    console.error('Save failed:', error);
+    setStatus("Couldn't save. Your words are still on the screen.", true);
+  }
+}
+
+// Called every time the title or the body changes
+function onEdit() {
+  editCount += 1;
+  hasUnsavedChanges = true;
+  updateWordCount();
+  setStatus('Saving…', false);
+  clearTimeout(saveTimer);                             // restart the countdown: this is the "debounce"
+  saveTimer = setTimeout(saveNow, SAVE_DELAY_MS);
+}
+
+titleInput.addEventListener('input', onEdit);          // 'input' fires on every change, including paste and delete
+bodyInput.addEventListener('input', onEdit);
+
+// Save at once when the tab is hidden (switching tabs or apps, or closing). Waiting 800 ms might be too late then.
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState === 'hidden') {
+    saveNow();
+  }
+});
+window.addEventListener('pagehide', saveNow);          // a second safety net for page close
+
+// ---- 5. Starting up: load the latest note, or begin a fresh one ----
+async function startUp() {
+  // Block typing until the note has loaded, so loading cannot overwrite words you just typed
+  titleInput.readOnly = true;
+  bodyInput.readOnly = true;
+
+  try {
+    currentNote = await getLatestNote();               // the most recently edited note, or null
+    if (currentNote) {
+      setStatus('Saved', false);
+    } else {
+      currentNote = createNote();                      // a fresh note, NOT saved until you type something
+      setStatus('', false);
+    }
+    requestPersistentStorage();                        // ask the browser to protect our data (we do not need to wait for it)
+  } catch (error) {
+    console.error('Could not open storage:', error);
+    currentNote = createNote();                        // still let the person write
+    setStatus("Saving isn't available here. Your writing won't be kept.", true);
+  }
+
+  titleInput.value = currentNote.title;
+  bodyInput.value = currentNote.body;
+  updateWordCount();
+    renderNoteList();                                    // fill the list in the aside
+
+  titleInput.readOnly = false;
+  bodyInput.readOnly = false;
+  bodyInput.focus();                                   // put the cursor in the writing box
+}
+// =====================================================================
+// FEATURE 3, PART A: the note list in the aside
+// =====================================================================
+
+const noteListElement = document.getElementById('note-list');
+const listEmptyElement = document.getElementById('list-empty');
+
+// Turn a timestamp (a number) into text like "21 Nov, 09:18", or "21 Nov 2025" for an older year
+function formatEditedDate(timestamp) {
+  const date = new Date(timestamp);
+  const thisYear = new Date().getFullYear();
+
+  if (date.getFullYear() !== thisYear) {
+    // 'en-GB' puts the day before the month ("21 Nov") on every device
+    return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  const dayAndMonth = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const time = date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
+  return dayAndMonth + ', ' + time;
+}
+
+// Build the list from the database. It never throws, so a list problem can never look like a failed save.
+async function renderNoteList() {
+  try {
+    const notes = await listNotes();                   // newest edit first, trash left out
+
+    noteListElement.textContent = '';                  // empty the list before rebuilding it
+    listEmptyElement.hidden = notes.length > 0;        // show "Nothing here yet" only when there are no notes
+
+    for (const note of notes) {
+      const item = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'note-item';
+      button.dataset.noteId = note.id;                 // remember which note this row belongs to (used in Part B)
+
+      // Mark the row of the note that is open right now
+      if (currentNote && note.id === currentNote.id) {
+        button.classList.add('is-active');
+        button.setAttribute('aria-current', 'true');
+      }
+
+      const title = document.createElement('span');
+      title.className = 'note-item-title';
+      title.textContent = note.title.trim() || 'Untitled';   // textContent: shows the text as plain text, never as code
+
+      const words = countWords(note.body);
+      const meta = document.createElement('span');
+      meta.className = 'note-item-meta';
+      meta.textContent = words.toLocaleString() + (words === 1 ? ' word' : ' words') + ' · ' + formatEditedDate(note.updatedAt);
+
+      button.appendChild(title);
+      button.appendChild(meta);
+
+      // A short preview: squash all whitespace to single spaces, then keep the first 80 characters
+      const previewText = note.body.replace(/\s+/g, ' ').trim().slice(0, 80);
+      if (previewText !== '') {
+        const preview = document.createElement('span');
+        preview.className = 'note-item-preview';
+        preview.textContent = previewText;
+        button.appendChild(preview);
+      }
+
+      item.appendChild(button);
+      noteListElement.appendChild(item);
+    }
+  } catch (error) {
+    console.error('Could not build the note list:', error);
+  }
+}
+startUp();
