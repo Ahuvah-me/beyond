@@ -131,7 +131,8 @@ async function saveNow() {
     return;                                            // nothing new to save
   }
 
-  const editsWhenSaveStarted = editCount;              // remember how many edits existed at this moment
+  const editsWhenSaveStarted = editCount;
+    const noteBeingSaved = currentNote;                  // remember WHICH note this save belongs to              // remember how many edits existed at this moment
 
   // Copy what is on the screen into the note object
   currentNote.title = titleInput.value;
@@ -142,7 +143,7 @@ async function saveNow() {
     await saveNote(currentNote);
         renderNoteList();                                  // the list shows the new title, word count and time                    // wait until the database confirms
     // Only call it "Saved" if you did NOT type more while we were saving
-    if (editsWhenSaveStarted === editCount) {
+        if (currentNote === noteBeingSaved && editsWhenSaveStarted === editCount)  {
       hasUnsavedChanges = false;
       setStatus('Saved', false);
     }
@@ -194,10 +195,7 @@ async function startUp() {
     setStatus("Saving isn't available here. Your writing won't be kept.", true);
   }
 
-  titleInput.value = currentNote.title;
-  bodyInput.value = currentNote.body;
-  updateWordCount();
-    renderNoteList();                                    // fill the list in the aside
+    showNote(currentNote);                               // put the note on the page and fill the list                                  // fill the list in the aside
 
   titleInput.readOnly = false;
   bodyInput.readOnly = false;
@@ -274,4 +272,112 @@ async function renderNoteList() {
     console.error('Could not build the note list:', error);
   }
 }
+// =====================================================================
+// FEATURE 3, PART B: starting a new note and opening a saved one
+// =====================================================================
+
+const newNoteButton = document.getElementById('new-note');
+
+let isSwitching = false;         // true while we are in the middle of changing notes (prevents double clicks)
+
+// Put a note on the page. It does not save anything and does not decide the status message.
+function showNote(note) {
+  clearTimeout(saveTimer);                             // no waiting save from the previous note
+  currentNote = note;
+  hasUnsavedChanges = false;                           // the screen will match the note exactly
+
+  titleInput.value = note.title;
+  bodyInput.value = note.body;
+  bodyInput.setSelectionRange(0, 0);                   // cursor at the start of the text
+  bodyInput.scrollTop = 0;                             // show the top of the note
+
+  updateWordCount();
+  renderNoteList();                                    // moves the highlight to this note's row
+}
+
+// On a phone the aside covers the writing, so close it after the person has chosen
+function closeAsideOnPhone() {
+  if (phoneQuery.matches) {
+    setSidebarOpen(false);
+  }
+}
+
+// Save what is on screen, then run `doSwitch` to change notes.
+// If the save fails we do NOT switch, so the person's words are never thrown away.
+async function switchNotes(doSwitch) {
+  if (isSwitching) {
+    return;                                            // already changing notes: ignore extra clicks
+  }
+  isSwitching = true;
+  titleInput.readOnly = true;                          // freeze typing while we switch
+  bodyInput.readOnly = true;
+
+  try {
+    await saveNow();                                   // STEP 1: save the note on screen first
+
+    if (hasUnsavedChanges) {                           // the save failed, so stay where we are
+      setStatus("Couldn't save, so we stayed on this note.", true);
+      return;
+    }
+
+    await doSwitch();                                  // STEP 2: only now change notes
+  } catch (error) {
+    console.error('Could not switch notes:', error);
+    setStatus("Couldn't open that note.", true);
+  } finally {
+    titleInput.readOnly = false;                       // always unfreeze, whatever happened
+    bodyInput.readOnly = false;
+    isSwitching = false;
+  }
+}
+
+// Open a saved note
+async function openNote(noteId) {
+  if (currentNote && noteId === currentNote.id) {
+    closeAsideOnPhone();                               // already open: just get out of the way
+    return;
+  }
+
+  await switchNotes(async function () {
+    const note = await getNote(noteId);                // read it from the database
+    if (!note || note.deleted) {
+      renderNoteList();                                // it vanished (or was trashed): refresh the list
+      return;
+    }
+    showNote(note);
+    setStatus('Saved', false);
+    closeAsideOnPhone();
+    if (!phoneQuery.matches) {
+      bodyInput.focus();                               // laptop: cursor in the writing box. Phone: no keyboard pop-up
+    }
+  });
+}
+
+// Start a fresh page
+async function startNewNote() {
+  const pageIsEmpty = titleInput.value.trim() === '' && bodyInput.value.trim() === '';
+
+  if (pageIsEmpty) {
+    closeAsideOnPhone();                               // already a blank page: stay on it
+    bodyInput.focus();
+    return;
+  }
+
+  await switchNotes(async function () {
+    showNote(createNote());                            // a new note that is NOT saved until you type
+    setStatus('', false);
+    closeAsideOnPhone();
+    bodyInput.focus();
+  });
+}
+
+// ONE click listener on the whole list handles every row (this is "event delegation")
+noteListElement.addEventListener('click', function (event) {
+  const row = event.target.closest('.note-item');      // climb from whatever was clicked up to its row button
+  if (row) {
+    openNote(row.dataset.noteId);                      // the id we stored in data-note-id in Part A
+  }
+});
+
+newNoteButton.addEventListener('click', startNewNote);
 startUp();
