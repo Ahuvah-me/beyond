@@ -577,4 +577,105 @@ deleteButton.addEventListener('click', moveCurrentNoteToTrash);
 trashToggle.addEventListener('click', function () {
   setView(viewMode === 'trash' ? 'notes' : 'trash');
 });
+// =====================================================================
+// SWIPE TO CLOSE: on a phone, drag the open aside to the left to close it
+// =====================================================================
+
+const sidebarElement = document.getElementById('sidebar');
+
+const SWIPE_MIN_MOVE = 10;          // pixels the finger must move before we decide what it is doing
+const SWIPE_CLOSE_FRACTION = 0.3;   // dragged past 30% of the panel's width = close
+const SWIPE_FLICK_SPEED = 0.5;      // pixels per millisecond: a quick flick closes even when short
+const SWIPE_FLICK_MIN_DISTANCE = 30;
+
+let swipe = null;                   // null when no finger is down; otherwise an object describing the gesture
+let swipeJustEnded = false;         // used to ignore the click that can follow a drag
+
+// 1. A finger touches the panel: remember where and when
+sidebarElement.addEventListener('pointerdown', function (event) {
+  const isFinger = event.pointerType === 'touch' || event.pointerType === 'pen';   // not the mouse: dragging with a mouse selects text
+  if (!isFinger || !phoneQuery.matches || app.classList.contains('sidebar-closed')) {
+    return;
+  }
+  swipe = {
+    pointerId: event.pointerId,     // which finger (there can be several)
+    startX: event.clientX,
+    startY: event.clientY,
+    startTime: event.timeStamp,
+    dx: 0,                          // how far it has moved sideways
+    dragging: false                 // becomes true once we know it is a sideways drag
+  };
+});
+
+// 2. The finger moves: decide if it is scrolling or swiping, then follow it
+sidebarElement.addEventListener('pointermove', function (event) {
+  if (!swipe || event.pointerId !== swipe.pointerId) {
+    return;
+  }
+
+  const dx = event.clientX - swipe.startX;
+  const dy = event.clientY - swipe.startY;
+
+  if (!swipe.dragging) {
+    if (Math.abs(dx) < SWIPE_MIN_MOVE && Math.abs(dy) < SWIPE_MIN_MOVE) {
+      return;                       // still too small to tell
+    }
+    if (Math.abs(dy) > Math.abs(dx)) {
+      swipe = null;                 // mostly up-down: this is scrolling the list, so we leave it alone
+      return;
+    }
+    swipe.dragging = true;          // mostly sideways: it is a swipe
+    sidebarElement.setPointerCapture(event.pointerId);   // keep receiving this finger's events even if it leaves the panel
+    sidebarElement.style.transition = 'none';            // no animation while the panel follows the finger
+  }
+
+  swipe.dx = Math.min(0, dx);       // only leftward movement counts (left is negative)
+  sidebarElement.style.transform = 'translateX(' + swipe.dx + 'px)';
+  backdrop.style.opacity = String(1 - Math.min(1, Math.abs(swipe.dx) / sidebarElement.offsetWidth));   // the dark sheet fades as you pull
+});
+
+// 3. The finger lifts (or the browser takes the gesture over): close, or spring back
+function endSwipe(event) {
+  if (!swipe || event.pointerId !== swipe.pointerId) {
+    return;
+  }
+
+  const finished = swipe;
+  swipe = null;
+  if (!finished.dragging) {
+    return;                         // it was only a tap: the normal click handlers deal with it
+  }
+
+  const width = sidebarElement.offsetWidth;
+  const elapsed = Math.max(1, event.timeStamp - finished.startTime);
+  const speed = finished.dx / elapsed;                   // negative when moving left
+
+  const draggedFarEnough = finished.dx < -width * SWIPE_CLOSE_FRACTION;
+  const flicked = finished.dx < -SWIPE_FLICK_MIN_DISTANCE && speed < -SWIPE_FLICK_SPEED;
+  const shouldClose = event.type !== 'pointercancel' && (draggedFarEnough || flicked);
+
+  // Give control back to the CSS: remove our temporary styles, then change the class.
+  // The CSS transition then carries the panel the rest of the way from where the finger left it.
+  sidebarElement.style.transition = '';
+  sidebarElement.style.transform = '';
+  backdrop.style.opacity = '';
+  if (shouldClose) {
+    setSidebarOpen(false);
+  }
+
+  swipeJustEnded = true;
+  setTimeout(function () { swipeJustEnded = false; }, 100);
+}
+
+sidebarElement.addEventListener('pointerup', endSwipe);
+sidebarElement.addEventListener('pointercancel', endSwipe);
+
+// A drag can end with a click on whatever was under the finger. Stop that click so a swipe never opens a note.
+// The "true" makes this listener run first, in the capture phase, before the list's own click listener.
+sidebarElement.addEventListener('click', function (event) {
+  if (swipeJustEnded) {
+    event.stopPropagation();
+    event.preventDefault();
+  }
+}, true);
 startUp();

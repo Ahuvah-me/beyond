@@ -318,6 +318,7 @@ textarea {
     width: min(var(--sidebar-width), 85vw);
     box-shadow: 0 0 30px rgba(0, 0, 0, 0.2);
     transition: none;
+    touch-action: pan-y;            /* the browser handles up-down scrolling; left-right drags are ours (swipe to close) */
   }
 
   /* On phones we slide with transform, so cancel the laptop's margin trick */
