@@ -24,6 +24,19 @@
   --paper-line-colour: #e4dccb;     /* the paper's border and the line under the title */
   --paper-accent-colour: #8a5a2b;   /* the blinking cursor and the highlight when you select text */
   --paper-error-colour: #b3261e;    /* "Couldn't save" on the paper */
+  
+    /* ===== IMAGES (empty for now; an atmosphere will fill these in) ===== */
+  --surround-image: none;           /* a picture behind everything around the paper */
+  --surround-size: cover;           /* "cover" = fill the area; a size like 90px repeats a small tile */
+  --surround-opacity: 1;            /* 0 = invisible, 1 = full strength */
+  --paper-image: none;              /* a picture on the paper, UNDER the words */
+  --paper-size: auto;               /* how big the picture is drawn */
+  --paper-position: 0 0;            /* where it sits on the paper */
+  --paper-repeat: repeat;           /* repeat = tile it; no-repeat = draw it once */
+  --paper-opacity: 0.45;            /* how strong it is (kept low so words stay readable) */
+  --lines-image: none;              /* ruled lines, drawn on the writing box itself */
+  --writing-line: 1.875rem;         /* the height of one line of writing (30px). Lines and text must share it */
+  
   /* Fonts */
   --heading-font: Georgia, "Times New Roman", serif;
   --writing-font: Georgia, "Times New Roman", serif;
@@ -200,6 +213,21 @@ textarea {
   flex-direction: column;           /* top bar above the paper */
   padding: 1rem;
   gap: 0.75rem;
+  position: relative;               /* NEW: the picture layer is placed relative to this box */
+  isolation: isolate;               /* NEW: keeps the picture layer inside this box, behind its content */
+}
+
+/* NEW: the picture behind everything around the paper */
+.main::before {
+  content: "";                      /* a pseudo-element only exists if it has content; an empty string is enough */
+  position: absolute;               /* take it out of the flex layout so it does not push anything */
+  inset: 0;                         /* top, right, bottom, left = 0: cover the whole box */
+  z-index: -1;                      /* behind the top bar and the paper */
+  pointer-events: none;             /* clicks pass straight through it */
+  background-image: var(--surround-image);
+  background-size: var(--surround-size);
+  background-position: center;      /* keep the middle of the picture in view */
+  opacity: var(--surround-opacity); /* fades only the picture, never the content */
 }
 
 .topbar {
@@ -224,6 +252,9 @@ textarea {
   margin: 0;
   color: var(--soft-text-colour);
   font-style: italic;
+  padding: 0.15rem 0.7rem;          /* NEW: breathing room inside the pill */
+  border-radius: 999px;             /* NEW: pill shape */
+  background: color-mix(in srgb, var(--page-background) 85%, transparent);   /* NEW: a see-through pill, so the words stay readable over a picture */
 }
 
 /* ----------------------------------------------------------
@@ -241,6 +272,23 @@ textarea {
   border: 1px solid var(--paper-line-colour);
   border-radius: var(--corner-roundness);
   padding: 1.25rem;
+   position: relative;               /* NEW: same idea as .main */
+  isolation: isolate;               /* NEW */
+}
+
+/* NEW: the picture on the paper. It sits UNDER the words, and its strength is separate from the text. */
+.editor::before {
+  content: "";                      /* an empty pseudo-element */
+  position: absolute;               /* out of the flex layout */
+  inset: 0;                         /* cover the whole paper */
+  z-index: -1;                      /* behind the title, the writing and the footer */
+  pointer-events: none;             /* never block clicks or typing */
+  border-radius: inherit;           /* round corners like the paper */
+  background-image: var(--paper-image);
+  background-size: var(--paper-size);
+  background-position: var(--paper-position);
+  background-repeat: var(--paper-repeat);
+  opacity: var(--paper-opacity);    /* fades only the picture */
 }
 
 .editor:focus-within {
@@ -270,7 +318,10 @@ textarea {
   min-height: 0;                    /* lets this box scroll inside the paper */
   resize: none;
   font-size: var(--writing-size);
-  line-height: 1.7;
+  line-height: var(--writing-line); /* CHANGED: a fixed line height, so ruled lines can match it exactly */
+  padding: 0;                       /* NEW: browsers give a text box 2px of padding, which would push the text off the lines */
+  background-image: var(--lines-image);   /* NEW: ruled lines (empty unless an atmosphere sets them) */
+  background-attachment: local;     /* NEW: the lines scroll WITH the text instead of staying still */
 }
 
 .note-title::placeholder,
