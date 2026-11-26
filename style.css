@@ -4,18 +4,26 @@
    ========================================================== */
 
 :root {
-  /* Colours */
-  --page-background: #f6f1e7;       /* behind the writing area */
+   /* ===== LAYER 1: Around you (side panel, top bar, buttons, pop-up boxes) ===== */
+  --page-background: #f6f1e7;       /* behind everything */
   --sidebar-background: #efe7d6;    /* the side panel */
-  --paper-background: #fffdf8;      /* the paper you write on */
+  --surface-background: #fffdf8;    /* small things around the paper: search box, round buttons, pop-up boxes */
   --active-background: #f1e3cf;     /* the note that is open */
-  --text-colour: #2b2620;
-  --soft-text-colour: #8a8174;
-  --line-colour: #e4dccb;
+  --text-colour: #2b2620;           /* main text around the paper */
+  --soft-text-colour: #6b6355;      /* quiet text: dates, hints (darker than before, so it is easier to read) */
+  --line-colour: #e4dccb;           /* thin borders around the paper */
   --accent-colour: #8a5a2b;         /* the brown button */
-  --accent-text-colour: #ffffff;
-  --error-colour:#b3261e;    /* message when something goes wrong */
+  --accent-text-colour: #ffffff;    /* text on the brown button */
+  --error-colour: #b3261e;          /* something went wrong, around the paper */
+  --error-text-colour: #ffffff;     /* text on a red button */
 
+  /* ===== LAYER 2: Your page (the paper you write on) ===== */
+  --paper-background: #fffdf8;      /* the paper itself */
+  --paper-text-colour: #2b2620;     /* what you write */
+  --paper-soft-colour: #6b6355;     /* word count, placeholders, status */
+  --paper-line-colour: #e4dccb;     /* the paper's border and the line under the title */
+  --paper-accent-colour: #8a5a2b;   /* the blinking cursor and the highlight when you select text */
+  --paper-error-colour: #b3261e;    /* "Couldn't save" on the paper */
   /* Fonts */
   --heading-font: Georgia, "Times New Roman", serif;
   --writing-font: Georgia, "Times New Roman", serif;
@@ -104,7 +112,7 @@ textarea {
   width: 100%;
   border: 1px solid var(--line-colour);
   border-radius: 999px;
-  background: var(--paper-background);
+  background: var(--surface-background);
   color: var(--text-colour);
   padding: 0.65rem 1rem;
   font-size: 1rem;
@@ -207,7 +215,7 @@ textarea {
   height: 2.5rem;
   border: 1px solid var(--line-colour);
   border-radius: 999px;
-  background: var(--paper-background);
+  background: var(--surface-background);
   color: var(--text-colour);
   cursor: pointer;
 }
@@ -230,13 +238,13 @@ textarea {
   display: flex;
   flex-direction: column;
   background: var(--paper-background);
-  border: 1px solid var(--line-colour);
+  border: 1px solid var(--paper-line-colour);
   border-radius: var(--corner-roundness);
   padding: 1.25rem;
 }
 
 .editor:focus-within {
-  border-color: var(--soft-text-colour);
+  border-color: var(--paper-soft-colour);
 }
 
 .note-title,
@@ -245,7 +253,8 @@ textarea {
   border: none;
   outline: none;
   background: transparent;
-  color: var(--text-colour);
+  color: var(--paper-text-colour);
+  caret-color: var(--paper-accent-colour);
   font-family: var(--writing-font);
 }
 
@@ -253,7 +262,7 @@ textarea {
   font-size: 1.5rem;
   padding-bottom: 0.75rem;
   margin-bottom: 1rem;
-  border-bottom: 1px solid var(--line-colour);
+  border-bottom: 1px solid var(--paper-line-colour);
 }
 
 .note-body {
@@ -266,8 +275,14 @@ textarea {
 
 .note-title::placeholder,
 .note-body::placeholder {
-  color: var(--soft-text-colour);
+  color: var(--paper-soft-colour);
 }
+
+.note-title::selection,
+.note-body::selection{
+   background: color-mix(in srgb, var(--paper-accent-colour) 28%, transparent);
+}
+
 /* The quiet line under the writing: save status and word count */
 .editor-footer {
   display: flex;
@@ -275,7 +290,7 @@ textarea {
   gap: 1rem;
   padding-top: 0.5rem;
   font-size: 0.85rem;
-  color: var(--soft-text-colour);
+  color: var(--paper-soft-colour);
 }
 
 .word-count {
@@ -283,7 +298,7 @@ textarea {
 }
 
 .save-status.is-error {
-  color: var(--error-colour);
+  color: var(--paper-error-colour);
 }
 
 /* ----------------------------------------------------------
@@ -422,7 +437,7 @@ textarea {
 .trash-action {
   border: 1px solid var(--line-colour);
   border-radius: 999px;
-  background: var(--paper-background);
+  background: var(--surface-background);
   color: var(--text-colour);
   padding: 0.3rem 0.75rem;
   font: inherit;
@@ -466,7 +481,7 @@ textarea {
   width: min(26rem, calc(100vw - 2rem));
   border: 1px solid var(--line-colour);
   border-radius: var(--corner-roundness);
-  background: var(--paper-background);
+  background: var(--surface-background);
   color: var(--text-colour);
   padding: 1.5rem;
 }
