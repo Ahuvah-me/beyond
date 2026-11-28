@@ -59,17 +59,45 @@ export const PALETTES = [
     paper: { background: '#2a2118', text: '#f1e6d3', soft: '#b8a88f', line: '#40342a', accent: '#e0a458', error: '#ff9a8f' }
   }
 ];
-// ---- 2. The images (more are added in the next step) ----
+// ---- 2. The images ----
+// Turns a piece of SVG drawing (a picture made of shapes, written as text) into a value CSS can use as a background.
+function svg(markup) {
+  return 'url("data:image/svg+xml,' + encodeURIComponent(markup) + '")';   // encodeURIComponent makes the text safe to put inside a web address
+}
+
 // "where" says which layer uses it: 'paper' = the picture layer on the paper, 'lines' = ruled lines on the writing box.
+// "colour" is the picture's main colour, used to check that words stay readable on top of it.
 export const SURROUND_IMAGES = [
   { id: 'none', name: 'None', css: 'none', size: 'cover' },
-  { id: 'dusk-sky', name: 'Dusk sky', css: 'linear-gradient(180deg, #2b3a67 0%, #8d5a7a 45%, #f2a65a 100%)', size: 'cover' }
+  { id: 'dusk-sky', name: 'Dusk sky', css: 'linear-gradient(180deg, #2b3a67 0%, #8d5a7a 45%, #f2a65a 100%)', size: 'cover' },
+  { id: 'leaves', name: 'Leaves', size: '90px', css: svg('<svg xmlns="http://www.w3.org/2000/svg" width="90" height="90"><g fill="#3d6a3a"><ellipse cx="22" cy="24" rx="14" ry="6" transform="rotate(-35 22 24)"/><ellipse cx="68" cy="62" rx="14" ry="6" transform="rotate(35 68 62)"/><ellipse cx="70" cy="14" rx="9" ry="4" transform="rotate(20 70 14)"/><ellipse cx="18" cy="72" rx="9" ry="4" transform="rotate(-15 18 72)"/></g><g stroke="#cfe0c4" stroke-width="1" stroke-opacity=".7"><path d="M10 33l24-18M56 71l24-18M62 17l16-6M10 76l16-8"/></g></svg>') },
+  { id: 'rain', name: 'Rain', size: '80px', css: svg('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><g stroke="#7f95a8" stroke-width="1.8" stroke-linecap="round"><path d="M10 6l-4 14M40 30l-4 14M64 10l-4 14M24 56l-4 14M58 58l-4 14"/></g></svg>') }
 ];
 
 export const PAPER_IMAGES = [
   { id: 'none', name: 'Plain', where: 'paper', css: 'none', size: 'auto', position: '0 0', repeat: 'repeat', colour: '#808080' },
+  { id: 'grain', name: 'Paper grain', where: 'paper', size: '160px', position: '0 0', repeat: 'repeat', colour: '#808080',
+    css: svg('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .4  0 0 0 0 .35  0 0 0 0 .3  0 0 0 .9 0"/></filter><rect width="160" height="160" filter="url(#n)"/></svg>') },
+  { id: 'linen', name: 'Linen', where: 'paper', size: '8px', position: '0 0', repeat: 'repeat', colour: '#808080',
+    css: svg('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><path d="M0 0h8M0 4h8" stroke="#808080" stroke-opacity=".7"/><path d="M0 0v8M4 0v8" stroke="#808080" stroke-opacity=".6"/></svg>') },
   { id: 'ruled', name: 'Ruled lines', where: 'lines', css: 'repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--writing-line) - 1px), color-mix(in srgb, var(--paper-soft-colour) 40%, transparent) calc(var(--writing-line) - 1px), color-mix(in srgb, var(--paper-soft-colour) 40%, transparent) var(--writing-line))', size: 'auto', position: '0 0', repeat: 'repeat', colour: '#808080' },
-  { id: 'sunrise', name: 'Sunrise glow', where: 'paper', css: 'linear-gradient(to top, rgb(240, 150, 80), transparent 55%)', size: '100% 100%', position: '0 0', repeat: 'no-repeat', colour: '#f09650' }
+  { id: 'quill', name: 'Quill watermark', where: 'paper', size: 'min(55%, 240px)', position: 'center', repeat: 'no-repeat', colour: '#808080',
+    css: svg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><path d="M26 178C44 120 90 60 176 20c-6 48-30 90-74 116-16 10-36 18-54 22z" fill="#808080" fill-opacity=".6"/><path d="M26 178C70 120 120 70 176 20" fill="none" stroke="#808080" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="182" r="5" fill="#808080"/></svg>') },
+  { id: 'acacia', name: 'Acacia at dusk', where: 'paper', size: 'auto 55%', position: 'right bottom', repeat: 'no-repeat', colour: '#808080',
+    css: svg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 160" preserveAspectRatio="xMaxYMax meet"><g fill="#808080"><ellipse cx="200" cy="52" rx="82" ry="14"/><ellipse cx="150" cy="66" rx="48" ry="9"/><ellipse cx="250" cy="68" rx="40" ry="8"/><path d="M196 62c2 30 0 60-6 96h16c-4-34-4-64-4-96z"/><rect x="0" y="152" width="300" height="8"/></g><circle cx="60" cy="40" r="16" fill="#808080" fill-opacity=".5"/></svg>') },
+  { id: 'hills', name: 'Rolling hills', where: 'paper', size: '100% 32%', position: 'bottom', repeat: 'no-repeat', colour: '#808080',
+    css: svg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 100" preserveAspectRatio="none"><path d="M0 70C60 40 120 40 190 62S330 80 400 44V100H0z" fill="#808080" fill-opacity=".55"/><path d="M0 88C80 62 150 66 230 84S350 94 400 74V100H0z" fill="#808080"/></svg>') },
+  { id: 'vine', name: 'Leaf border', where: 'paper', size: '120px 34px', position: 'bottom', repeat: 'repeat-x', colour: '#808080',
+    css: svg('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="34"><path d="M0 22C30 8 60 8 120 22" fill="none" stroke="#808080" stroke-width="1.6"/><g fill="#808080"><ellipse cx="20" cy="13" rx="9" ry="4" transform="rotate(-30 20 13)"/><ellipse cx="55" cy="10" rx="9" ry="4" transform="rotate(20 55 10)"/><ellipse cx="92" cy="14" rx="9" ry="4" transform="rotate(-25 92 14)"/><ellipse cx="38" cy="24" rx="7" ry="3" transform="rotate(30 38 24)"/><ellipse cx="76" cy="22" rx="7" ry="3" transform="rotate(25 76 22)"/></g></svg>') },
+  { id: 'sunrise', name: 'Sunrise glow', where: 'paper', css: 'linear-gradient(to top, rgb(240, 150, 80), transparent 55%)', size: '100% 100%', position: '0 0', repeat: 'no-repeat', colour: '#f09650' },
+  { id: 'market', name: 'Market stalls', where: 'paper', size: 'auto 42%', position: 'bottom', repeat: 'repeat-x', colour: '#808080',
+    css: svg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 120"><g fill="#808080"><path d="M6 28h88l5 24H1z" fill-opacity=".85"/><path d="M6 28h11l-3 24H1zM28 28h11l-1 24H25zM50 28h11l1 24H49zM72 28h11l3 24H73z" fill-opacity=".45"/><rect x="8" y="76" width="84" height="30" fill-opacity=".7"/><rect x="0" y="108" width="100" height="4"/><circle cx="30" cy="70" r="8"/><circle cx="52" cy="72" r="6"/><circle cx="72" cy="70" r="8"/></g><path d="M8 52v56M92 52v56" stroke="#808080" stroke-width="3"/></svg>') },
+  { id: 'window', name: 'Lamp-lit window', where: 'paper', size: 'auto 85%', position: 'center', repeat: 'no-repeat', colour: '#808080',
+    css: svg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240"><g fill="none" stroke="#808080" stroke-width="6"><rect x="40" y="20" width="120" height="170" rx="4"/><path d="M100 20v170M40 105h120"/></g><path d="M40 20C20 60 24 120 14 200h26zM160 20c20 40 16 100 26 180h-26z" fill="#808080" fill-opacity=".55"/><rect x="30" y="190" width="140" height="8" fill="#808080"/><circle cx="100" cy="148" r="34" fill="#808080" fill-opacity=".25"/><path d="M84 160l10-26h12l10 26z" fill="#808080"/><rect x="98" y="160" width="4" height="30" fill="#808080"/></svg>') },
+  { id: 'stars', name: 'Starry sky', where: 'paper', size: 'cover', position: 'center', repeat: 'no-repeat', colour: '#808080',
+    css: svg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200" preserveAspectRatio="xMidYMid slice"><g fill="#808080"><path d="M240 30a26 26 0 1 0 22 40a20 20 0 1 1-22-40z"/><circle cx="30" cy="30" r="2"/><circle cx="80" cy="70" r="1.6"/><circle cx="130" cy="25" r="2"/><circle cx="170" cy="90" r="1.5"/><circle cx="210" cy="120" r="2"/><circle cx="50" cy="140" r="1.8"/><circle cx="110" cy="160" r="1.5"/><circle cx="260" cy="150" r="2"/><circle cx="20" cy="95" r="1.5"/><circle cx="150" cy="140" r="1.6"/><circle cx="285" cy="95" r="1.4"/><path d="M60 40l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/><path d="M190 40l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><path d="M100 110l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></g></svg>') },
+  { id: 'skyline', name: 'City skyline', where: 'paper', size: '100% 32%', position: 'bottom', repeat: 'no-repeat', colour: '#808080',
+    css: svg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 100" preserveAspectRatio="none"><g fill="#808080"><g fill-opacity=".5"><rect x="8" y="46" width="34" height="54"/><rect x="96" y="38" width="28" height="62"/><rect x="190" y="50" width="40" height="50"/><rect x="300" y="42" width="30" height="58"/></g><rect x="40" y="60" width="30" height="40"/><rect x="68" y="30" width="26" height="70"/><path d="M80 30V12" stroke="#808080" stroke-width="2"/><rect x="122" y="52" width="36" height="48"/><rect x="158" y="24" width="30" height="76"/><rect x="228" y="64" width="34" height="36"/><rect x="262" y="36" width="28" height="64"/><rect x="330" y="56" width="36" height="44"/><rect x="366" y="68" width="34" height="32"/></g></svg>') }
 ];
 
 // ---- 3. How strong an image is drawn (0 = invisible, 1 = full) ----
