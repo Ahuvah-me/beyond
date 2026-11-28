@@ -2,7 +2,7 @@
 // It only shows buttons and reacts to clicks. Choosing and saving is done by apply-atmosphere.js.
 
 // Bring in the recipe lists and the apply tools
-import { PALETTES } from './atmospheres.js';
+import { PALETTES, SURROUND_IMAGES, PAPER_IMAGES, resolveAtmosphere } from './atmospheres.js';
 import { loadChoice, setAtmosphere } from './apply-atmosphere.js';
 
 // ---- 1. Grab the elements we need, once ----
@@ -16,28 +16,108 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');   //
 let choice = loadChoice();                                          // the saved choice (or the default)
 let fadeTimer = null;                                               // remembers the timer that ends the colour fade
 
-// ---- 3. The groups of buttons in the panel (step 5b adds more groups to this list) ----
-const GROUPS = [
-  {
-    key: 'set',                                                     // a short code for this group
-    title: 'Matched sets',                                          // the heading people see
-    hint: 'Sets the look around you and your page together.',       // a quiet line under the heading
-    options: PALETTES.map(function (palette) {                      // one button for each palette
-      return {
-        id: palette.id,
-        name: palette.name,
-        colours: [palette.surround.page, palette.surround.sidebar, palette.paper.background, palette.paper.text, palette.surround.accent]
-      };
-    })
-  }
+// ---- 3. The groups of buttons in the panel ----
+// Which part of the saved choice each group changes: [layer, field]
+const FIELDS = {
+  'surround-palette': ['surround', 'palette'],
+  'surround-image': ['surround', 'image'],
+  'surround-strength': ['surround', 'strength'],
+  'page-palette': ['page', 'palette'],
+  'page-image': ['page', 'image'],
+  'page-strength': ['page', 'strength']
+};
+
+// The three strengths a person can pick (the numbers live in atmospheres.js)
+const STRENGTH_OPTIONS = [
+  { id: 'soft', name: 'Soft' },
+  { id: 'clear', name: 'Clear' },
+  { id: 'bold', name: 'Bold' }
 ];
 
+// How to draw a small preview of an image inside its button
+function previewFor(image) {
+  if (image.css === 'none') {
+    return { background: '#e9e5dc' };                                             // "no image": a plain patch
+  }
+  if (image.id === 'ruled') {
+    return { backgroundImage: 'repeating-linear-gradient(to bottom, transparent 0, transparent 7px, rgba(90, 90, 90, 0.5) 7px, rgba(90, 90, 90, 0.5) 8px)', backgroundSize: 'auto' };
+  }
+  if (image.css.startsWith('url(')) {                                             // a drawn picture
+    if (image.repeat === 'repeat-x') {
+      return { backgroundImage: image.css, backgroundSize: 'auto 100%', backgroundRepeat: 'repeat-x', backgroundPosition: 'bottom' };
+    }
+    if (image.repeat === 'no-repeat') {
+      return { backgroundImage: image.css, backgroundSize: 'contain', backgroundRepeat: 'no-repeat', backgroundPosition: 'center' };
+    }
+    return { backgroundImage: image.css, backgroundSize: image.size, backgroundRepeat: 'repeat' };   // a small tile
+  }
+  return { backgroundImage: image.css, backgroundSize: 'cover' };                 // a colour gradient
+}
+
+// Small helpers that turn the recipe lists into button descriptions
+function paletteOptions(pickColours) {
+  return PALETTES.map(function (palette) {
+    return { id: palette.id, name: palette.name, colours: pickColours(palette) };
+  });
+}
+
+function imageOptions(list) {
+  return list.map(function (image) {
+    return { id: image.id, name: image.name, preview: previewFor(image) };
+  });
+}
+
+const GROUPS = [
+  {
+    key: 'set',
+    title: 'Matched sets',
+    hint: 'Sets the look around you and your page together.',
+    options: paletteOptions(function (p) { return [p.surround.page, p.surround.sidebar, p.paper.background, p.paper.text, p.surround.accent]; })
+  },
+  {
+    key: 'surround-palette',
+    title: 'Around you',
+    hint: 'The notes panel, the top bar and the background.',
+    options: paletteOptions(function (p) { return [p.surround.page, p.surround.sidebar, p.surround.text, p.surround.accent]; })
+  },
+  {
+    key: 'surround-image',
+    title: 'Background image',
+    options: imageOptions(SURROUND_IMAGES)
+  },
+  {
+    key: 'surround-strength',
+    title: 'Background image strength',
+    chips: true,                                                    // small text buttons instead of big ones
+    options: STRENGTH_OPTIONS
+  },
+  {
+    key: 'page-palette',
+    title: 'Your page',
+    hint: 'The paper you write on.',
+    options: paletteOptions(function (p) { return [p.paper.background, p.paper.line, p.paper.text, p.paper.error]; })
+  },
+  {
+    key: 'page-image',
+    title: 'Page image or texture',
+    options: imageOptions(PAPER_IMAGES)
+  },
+  {
+    key: 'page-strength',
+    title: 'Page image strength',
+    hint: 'Your words always stay readable: a strong image is weakened automatically.',
+    chips: true,
+    noteId: 'strength-note',                                        // a message appears here when an image had to be weakened
+    options: STRENGTH_OPTIONS
+  }
+];
 // ---- 4. Is this button the one currently chosen? ----
 function isChosen(groupKey, id) {
   if (groupKey === 'set') {
     return choice.surround.palette === id && choice.page.palette === id;   // both layers use this palette
   }
-  return false;
+  const field = FIELDS[groupKey];                                   // e.g. ['page', 'image']
+  return choice[field[0]][field[1]] === id;                         // e.g. choice.page.image === 'quill'
 }
 
 // ---- 5. Build the buttons (done once, when the page loads) ----
@@ -59,32 +139,51 @@ function buildPanel() {
     }
 
     const grid = document.createElement('div');                     // the buttons sit in a grid
-    grid.className = 'option-grid';
+    grid.className = group.chips ? 'option-grid option-chips' : 'option-grid';   // small chips are packed closer
 
     group.options.forEach(function (option) {
       const button = document.createElement('button');
       button.type = 'button';                                       // a plain button, not a form submit
-      button.className = 'option';
+      button.className = group.chips ? 'option option-chip' : 'option';
       button.dataset.group = group.key;                             // data-group="set": which group this belongs to
       button.dataset.id = option.id;                                // data-id="lamplight": which option it is
 
-      const strip = document.createElement('span');                 // a little bar of the palette's colours
+      const strip = document.createElement('span');                 // a little bar showing what the button does
       strip.className = 'option-strip';
-      option.colours.forEach(function (colour) {
+      if (option.colours) {                                         // a palette: one stripe per colour
+        option.colours.forEach(function (colour) {
+          const swatch = document.createElement('i');
+          swatch.style.background = colour;
+          strip.append(swatch);
+        });
+      } else if (option.preview) {                                  // an image: one stripe showing the picture
         const swatch = document.createElement('i');
-        swatch.style.background = colour;                           // one stripe of colour
+        swatch.style.backgroundColor = '#f4efe6';                   // a paper colour behind the picture
+        Object.assign(swatch.style, option.preview);                // copy the preview's style settings onto the stripe
         strip.append(swatch);
-      });
+      }
 
       const name = document.createElement('span');
       name.className = 'option-name';
       name.textContent = option.name;
 
-      button.append(strip, name);
+      if (strip.children.length > 0) {                              // strength chips have no picture, only a name
+        button.append(strip);
+      }
+      button.append(name);
       grid.append(button);
     });
 
     section.append(grid);
+
+    if (group.noteId) {                                             // a message line under the buttons
+      const note = document.createElement('p');
+      note.className = 'option-group-hint';
+      note.id = group.noteId;
+      note.hidden = true;                                           // hidden until it is needed
+      section.append(note);
+    }
+
     panelBody.append(section);
   });
 }
@@ -95,6 +194,14 @@ function refreshPressed() {
     // aria-pressed="true" is both what screen readers announce and what our CSS uses for the highlight
     button.setAttribute('aria-pressed', String(isChosen(button.dataset.group, button.dataset.id)));
   });
+}
+
+// ---- 6b. Tell the person when a page image was weakened to keep their words readable ----
+function refreshNote() {
+  const note = document.getElementById('strength-note');
+  const result = resolveAtmosphere(choice);                         // ask the recipe what strength was really used
+  note.hidden = !result.limited;
+  note.textContent = result.limited ? 'On this page the image is limited to ' + Math.round(result.paperStrength * 100) + '% so your writing stays readable.' : '';
 }
 
 // ---- 7. A short colour fade while the atmosphere changes (skipped if animations are turned off) ----
@@ -118,11 +225,15 @@ function chooseOption(groupKey, id) {
     next.page.palette = id;
     next.surround.image = 'none';                                   // ...and a matched set starts without pictures
     next.page.image = 'none';
+  } else {
+    const field = FIELDS[groupKey];                                 // which part of the choice this button changes
+    next[field[0]][field[1]] = id;                                  // e.g. next.page.image = 'quill'
   }
   fadeColours();
   choice = next;
   setAtmosphere(choice);                                            // apply it and save it
   refreshPressed();
+  refreshNote();
 }
 
 // ---- 9. Open and close the panel ----

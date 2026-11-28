@@ -684,6 +684,17 @@ textarea {
   font-size: 0.9rem;
 }
 
+/* The small Soft / Clear / Bold buttons */
+.option-chips {
+  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));   /* narrower columns than the big buttons */
+}
+
+.option-chip {
+  align-items: center;              /* centre the word */
+  text-align: center;
+  padding: 0.4rem 0.5rem;
+}
+
 /* On a phone the panel is a sheet from the bottom, so you can still see the page change above it */
 @media (max-width: 699px) {
   .atmosphere-panel {
