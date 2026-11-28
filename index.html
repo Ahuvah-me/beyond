@@ -63,6 +63,15 @@
             <path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
           </svg>
         </button>
+        <!-- Opens the atmosphere panel. Same round button style as the menu button. -->
+        <button type="button" class="toggle" id="atmosphere-toggle" aria-controls="atmosphere-panel" aria-expanded="false" aria-label="Choose an atmosphere" title="Atmosphere">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+            <path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path>
+            <circle cx="7.5" cy="11" r="1.2" fill="currentColor"></circle>
+            <circle cx="10" cy="7" r="1.2" fill="currentColor"></circle>
+            <circle cx="15" cy="7" r="1.2" fill="currentColor"></circle>
+          </svg>
+        </button>
         <p id="greeting" class="greeting">It's all about the mind.</p>
        <!-- Hidden until a SAVED note is open. A trash can icon drawn with SVG lines. -->
         <button type="button" class="delete-button" id="delete-note" aria-label="Move this note to the trash" title="Move to trash" hidden>
@@ -96,6 +105,14 @@
       </div>
     </form>
   </dialog>
+  <!-- The atmosphere panel. Hidden until the palette button is pressed. JavaScript fills in the buttons. -->
+  <section class="atmosphere-panel" id="atmosphere-panel" aria-label="Choose an atmosphere" hidden>
+    <div class="panel-head">
+      <h2 class="panel-title">Atmosphere</h2>
+      <button type="button" class="panel-close" id="atmosphere-close" aria-label="Close the atmosphere panel">&times;</button>
+    </div>
+    <div class="panel-body" id="atmosphere-body"></div>
+  </section>
   <script type="module" src="app.js"></script>
 </body>
 </html>

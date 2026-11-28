@@ -2,7 +2,10 @@
 import { createNote, saveNote, getNote, listNotes, getLatestNote, requestPersistentStorage, trashNote, restoreNote, purgeNote, listTrash } from './storage.js';
 // Bring in the atmosphere tools, and apply the saved atmosphere straight away
 import { startAtmosphere } from './apply-atmosphere.js';
-startAtmosphere();                                                // runs as soon as this file loads
+startAtmosphere();
+
+// Load the atmosphere picker (it sets itself up when it loads)
+import './atmosphere-picker.js';                                                // runs as soon as this file loads
 
 // app.js - the behaviour of Beyond (feature 1: the retractable side panel)
 

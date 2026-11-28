@@ -564,3 +564,141 @@ textarea {
   justify-content: flex-end;
   gap: 0.5rem;
 }
+/* ----------------------------------------------------------
+   Feature 4: the atmosphere panel
+   ---------------------------------------------------------- */
+.atmosphere-panel {
+  position: fixed;                  /* pinned to the screen, on top of the page */
+  top: 0;                           /* full height on the right side... */
+  right: 0;
+  bottom: 0;
+  z-index: 30;                      /* above the notes panel and its dark sheet */
+  width: min(22rem, 100vw);         /* 22rem wide, but never wider than the screen */
+  display: flex;
+  flex-direction: column;           /* heading on top, buttons below */
+  background: var(--surface-background);
+  color: var(--text-colour);
+  border-left: 1px solid var(--line-colour);
+  box-shadow: 0 0 30px rgba(0, 0, 0, 0.2);
+}
+
+.panel-head {
+  display: flex;
+  justify-content: space-between;   /* title on the left, X on the right */
+  align-items: center;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--line-colour);
+}
+
+.panel-title {
+  margin: 0;
+  font-family: var(--heading-font);
+  font-size: 1.1rem;
+}
+
+.panel-close {
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--line-colour);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-colour);
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.panel-body {
+  overflow-y: auto;                 /* a long panel scrolls inside itself */
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;                     /* space between the groups */
+}
+
+.option-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.option-group-title {
+  margin: 0;
+  font-family: var(--heading-font);
+  font-size: 1rem;
+}
+
+.option-group-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--soft-text-colour);
+}
+
+.option-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));   /* as many 8rem+ columns as fit */
+  gap: 0.5rem;
+}
+
+.option {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.5rem;
+  border: 1px solid var(--line-colour);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-colour);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.option:hover {
+  border-color: var(--accent-colour);
+}
+
+.option:focus-visible {
+  outline: 2px solid var(--accent-colour);   /* a clear ring for keyboard users */
+  outline-offset: 2px;
+}
+
+.option[aria-pressed="true"] {      /* the chosen one */
+  border-color: var(--accent-colour);
+  box-shadow: 0 0 0 2px var(--accent-colour);
+}
+
+.option-strip {
+  display: flex;
+  height: 2rem;
+  border: 1px solid var(--line-colour);
+  border-radius: 6px;
+  overflow: hidden;                 /* clip the stripes to the rounded corners */
+}
+
+.option-strip i {
+  flex: 1;                          /* equal stripes */
+}
+
+.option-name {
+  font-size: 0.9rem;
+}
+
+/* On a phone the panel is a sheet from the bottom, so you can still see the page change above it */
+@media (max-width: 699px) {
+  .atmosphere-panel {
+    top: auto;
+    left: 0;
+    width: auto;
+    max-height: 55dvh;
+    border-left: none;
+    border-top: 1px solid var(--line-colour);
+    border-radius: 14px 14px 0 0;
+  }
+}
+
+/* While the atmosphere changes, fade the colours (JavaScript adds and removes this class) */
+:root.atmosphere-fading *,
+:root.atmosphere-fading *::before {
+  transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, opacity 0.3s ease;
+}
