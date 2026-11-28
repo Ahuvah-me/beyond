@@ -35,6 +35,8 @@
   --paper-repeat: repeat;           /* repeat = tile it; no-repeat = draw it once */
   --paper-opacity: 0.45;            /* how strong it is (kept low so words stay readable) */
   --lines-image: none;              /* ruled lines, drawn on the writing box itself */
+  --surround-colour-scheme: light;  /* "dark" makes scrollbars and form controls dark around the paper */
+  --paper-colour-scheme: light;     /* the same, for the paper */
   --writing-line: 1.875rem;         /* the height of one line of writing (30px). Lines and text must share it */
   
   /* Fonts */
@@ -56,6 +58,9 @@
   box-sizing: border-box;
 }
 
+:root {
+  color-scheme: var(--surround-colour-scheme);   /* tells the browser if the surround is light or dark */
+}
 body {
   margin: 0;
   background: var(--page-background);
@@ -272,8 +277,9 @@ textarea {
   border: 1px solid var(--paper-line-colour);
   border-radius: var(--corner-roundness);
   padding: 1.25rem;
-   position: relative;               /* NEW: same idea as .main */
+  position: relative;               /* NEW: same idea as .main */
   isolation: isolate;               /* NEW */
+  color-scheme: var(--paper-colour-scheme);   /* NEW: the paper can be dark while the surround is light, or the reverse */
 }
 
 /* NEW: the picture on the paper. It sits UNDER the words, and its strength is separate from the text. */

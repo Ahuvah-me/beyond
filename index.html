@@ -4,6 +4,25 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Beyond</title>
+    <!-- The colour of the phone's browser bar. JavaScript changes it to match the atmosphere. -->
+  <meta name="theme-color" content="#f6f1e7">
+  <!-- This small ordinary script runs BEFORE the page is drawn, so a dark atmosphere never flashes light first. -->
+  <script>
+    try {                                                                         // storage may be blocked, so we guard it
+      var saved = JSON.parse(localStorage.getItem('beyond-atmosphere-vars'));    // the finished variables saved last time
+      if (saved && saved.variables) {                                            // only if something was saved
+        for (var name in saved.variables) {                                      // go through every saved variable name
+          document.documentElement.style.setProperty(name, saved.variables[name]);   // put it on the <html> element
+        }
+        var themeMeta = document.querySelector('meta[name="theme-color"]');      // the phone browser-bar tag
+        if (themeMeta && saved.themeColour) {
+          themeMeta.setAttribute('content', saved.themeColour);
+        }
+      }
+    } catch (error) {
+      // Nothing saved or damaged data: the page simply starts with the default look.
+    }
+  </script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
