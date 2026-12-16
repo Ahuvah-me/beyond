@@ -111,6 +111,8 @@
       <h2 class="panel-title">Atmosphere</h2>
       <button type="button" class="panel-close" id="atmosphere-close" aria-label="Close the atmosphere panel">&times;</button>
     </div>
+        <!-- Short messages such as "Photo added." role="status" lets screen readers announce changes politely. -->
+    <p class="panel-message" id="panel-message" role="status" aria-live="polite" hidden></p>
     <div class="panel-body" id="atmosphere-body"></div>
   </section>
   <script type="module" src="app.js"></script>

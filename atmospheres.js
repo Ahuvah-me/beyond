@@ -167,13 +167,36 @@ function findById(list, id) {
   return list.find(function (item) { return item.id === id; }) || list[0];
 }
 
+// The person's own photos are saved as "photo:" + their id, e.g. "photo:3b24-..."
+export function isPhotoId(id) {
+  return typeof id === 'string' && id.startsWith('photo:');
+}
+
+// Find the image for an id. A photo has no entry in the lists, so it is built from its address instead.
+// "photoUrls" maps a photo id to a temporary address for that picture (made by apply-atmosphere.js).
+function pickImage(list, id, photoUrls, onPaper, paperIsDark) {
+  if (isPhotoId(id)) {
+    const url = photoUrls[id];
+    if (!url) {
+      return list[0];                                                // not loaded yet, or deleted: show no picture
+    }
+    if (onPaper) {
+      // the picture could be dark or light anywhere, so check readability against the worst case for this paper
+      return { id: id, where: 'paper', css: 'url("' + url + '")', size: 'cover', position: 'center', repeat: 'no-repeat', colour: paperIsDark ? '#ffffff' : '#000000' };
+    }
+    return { id: id, css: 'url("' + url + '")', size: 'cover' };
+  }
+  return findById(list, id);
+}
+
 // ---- 8. Turn a choice into the CSS variables the page understands ----
-export function resolveAtmosphere(rawChoice) {
+export function resolveAtmosphere(rawChoice, photoUrls) {
   const choice = normaliseChoice(rawChoice);
   const s = findById(PALETTES, choice.surround.palette).surround;    // the colours around you
   const p = findById(PALETTES, choice.page.palette).paper;           // the colours of the paper
-  const sImage = findById(SURROUND_IMAGES, choice.surround.image);
-  const pImage = findById(PAPER_IMAGES, choice.page.image);
+    const urls = photoUrls || {};                                      // no photos known: an empty map
+  const sImage = pickImage(SURROUND_IMAGES, choice.surround.image, urls, false, false);
+  const pImage = pickImage(PAPER_IMAGES, choice.page.image, urls, true, isDark(p.background));
   const wanted = PAPER_STRENGTHS[choice.page.strength] || PAPER_STRENGTHS.clear;
   const paperStrength = limitPaperStrength(p, pImage, wanted);
 
@@ -208,10 +231,11 @@ export function resolveAtmosphere(rawChoice) {
     '--paper-colour-scheme': isDark(p.background) ? 'dark' : 'light'
   };
 
-  return {
+    return {
     variables: variables,                                            // the map of CSS variables
     themeColour: s.page,                                             // for the phone's browser bar (step 4)
-    limited: paperStrength < wanted                                  // true when we had to weaken the image
+    limited: paperStrength < wanted,                                 // true when we had to weaken the image
+    paperStrength: paperStrength                                     // the strength actually used on the paper (0 to 1)
   };
 }
 

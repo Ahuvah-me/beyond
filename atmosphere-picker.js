@@ -3,18 +3,32 @@
 
 // Bring in the recipe lists and the apply tools
 import { PALETTES, SURROUND_IMAGES, PAPER_IMAGES, resolveAtmosphere } from './atmospheres.js';
-import { loadChoice, setAtmosphere } from './apply-atmosphere.js';
+import { loadChoice, setAtmosphere, registerPhoto, getPhotoUrl, forgetPhoto } from './apply-atmosphere.js';   // the photo helpers are new
+import { listImages, saveImage, deleteImage } from './storage.js';   // the database functions for photos
+import { shrinkImage } from './photos.js';                           // makes a photo smaller
 
 // ---- 1. Grab the elements we need, once ----
 const panel = document.getElementById('atmosphere-panel');          // the whole panel
 const panelBody = document.getElementById('atmosphere-body');       // the scrolling area where the buttons go
 const openButton = document.getElementById('atmosphere-toggle');    // the palette button in the top bar
 const closeButton = document.getElementById('atmosphere-close');    // the X inside the panel
+const panelMessage = document.getElementById('panel-message');      // a line for short messages ("Photo added.")
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');   // true if the person turned animations off
+// A hidden file chooser. The "Add your own photo" buttons open it.
+const fileInput = document.createElement('input');                  // make an <input> element
+fileInput.type = 'file';                                            // a file chooser
+fileInput.accept = 'image/*';                                       // pictures only; on a phone this offers the gallery and the camera
+fileInput.hidden = true;                                            // nobody sees it; our button opens it
+document.body.append(fileInput);                                    // it must be in the page to work
 
 // ---- 2. What is chosen right now ----
 let choice = loadChoice();                                          // the saved choice (or the default)
 let fadeTimer = null;                                               // remembers the timer that ends the colour fade
+let photos = [];                                                    // the person's photo records, newest first
+let addTarget = 'page-image';                                       // which group's "Add" button was pressed last
+let pendingDeleteId = null;                                         // a photo waiting for its second tap
+let deleteTimer = null;                                             // forgets that tap after 3 seconds
+const MAX_PHOTOS = 12;                                              // a limit that keeps storage use sensible
 
 // ---- 3. The groups of buttons in the panel ----
 // Which part of the saved choice each group changes: [layer, field]
@@ -62,12 +76,22 @@ function paletteOptions(pickColours) {
 }
 
 function imageOptions(list) {
-  return list.map(function (image) {
+  const options = list.map(function (image) {                       // the built-in images, as before
     return { id: image.id, name: image.name, preview: previewFor(image) };
   });
+  photos.forEach(function (photo) {                                 // then the person's own photos
+    const id = 'photo:' + photo.id;                                 // the same naming used when saving the choice
+    options.push({
+      id: id,
+      name: photo.name,
+      preview: { backgroundImage: 'url("' + getPhotoUrl(id) + '")', backgroundSize: 'cover', backgroundPosition: 'center' }
+    });
+  });
+  return options;
 }
 
-const GROUPS = [
+function getGroups() {
+  return [
   {
     key: 'set',
     title: 'Matched sets',
@@ -83,6 +107,7 @@ const GROUPS = [
   {
     key: 'surround-image',
     title: 'Background image',
+        addPhoto: true,                                              // shows the "Add your own photo" button
     options: imageOptions(SURROUND_IMAGES)
   },
   {
@@ -100,6 +125,7 @@ const GROUPS = [
   {
     key: 'page-image',
     title: 'Page image or texture',
+        addPhoto: true,                                              // shows the "Add your own photo" button
     options: imageOptions(PAPER_IMAGES)
   },
   {
@@ -111,6 +137,7 @@ const GROUPS = [
     options: STRENGTH_OPTIONS
   }
 ];
+}
 // ---- 4. Is this button the one currently chosen? ----
 function isChosen(groupKey, id) {
   if (groupKey === 'set') {
@@ -122,7 +149,10 @@ function isChosen(groupKey, id) {
 
 // ---- 5. Build the buttons (done once, when the page loads) ----
 function buildPanel() {
-  GROUPS.forEach(function (group) {
+    const scrollPosition = panelBody.scrollTop;                       // remember where the person had scrolled to
+  panelBody.replaceChildren();                                      // empty the panel, so it can be built again
+
+  getGroups().forEach(function (group) {                            // a fresh list each time
     const section = document.createElement('section');              // one block per group
     section.className = 'option-group';
 
@@ -175,6 +205,15 @@ function buildPanel() {
     });
 
     section.append(grid);
+        if (group.addPhoto) {                                           // the button that opens the file chooser
+      const add = document.createElement('button');
+      add.type = 'button';
+      add.className = 'option option-add';                          // looks like an option, but dashed
+      add.dataset.action = 'add-photo';                             // the click handler looks for this
+      add.dataset.group = group.key;                                // remembers which layer the photo is for
+      add.textContent = '+ Add your own photo';
+      section.append(add);
+    }
 
     if (group.noteId) {                                             // a message line under the buttons
       const note = document.createElement('p');
@@ -186,11 +225,62 @@ function buildPanel() {
 
     panelBody.append(section);
   });
+    buildPhotoList();                                                 // "Your photos", with delete buttons
+  panelBody.scrollTop = scrollPosition;                             // put the scroll position back
+}
+// The list of the person's photos, each with a Delete button that needs two taps
+function buildPhotoList() {
+  if (photos.length === 0) {
+    return;                                                         // nothing to list
+  }
+  const section = document.createElement('section');
+  section.className = 'option-group';
+
+  const title = document.createElement('h3');
+  title.className = 'option-group-title';
+  title.textContent = 'Your photos';
+  section.append(title);
+
+  const hint = document.createElement('p');
+  hint.className = 'option-group-hint';
+  hint.textContent = 'Kept only on this device. Deleting a photo removes it for good.';
+  section.append(hint);
+
+  const list = document.createElement('div');
+  list.className = 'photo-list';
+
+  photos.forEach(function (photo) {
+    const row = document.createElement('div');
+    row.className = 'photo-row';
+
+    const thumb = document.createElement('span');                   // a small picture of the photo
+    thumb.className = 'photo-thumb';
+    thumb.style.backgroundImage = 'url("' + getPhotoUrl('photo:' + photo.id) + '")';
+
+    const name = document.createElement('span');
+    name.className = 'photo-name';
+    name.textContent = photo.name;                                  // textContent shows the name as plain text, never as code
+
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'photo-delete';
+    remove.dataset.action = 'delete-photo';
+    remove.dataset.id = photo.id;
+    const armed = pendingDeleteId === photo.id;                     // has the first tap already happened?
+    remove.dataset.armed = String(armed);                           // the CSS turns an armed button red
+    remove.textContent = armed ? 'Tap again to delete' : 'Delete';
+
+    row.append(thumb, name, remove);
+    list.append(row);
+  });
+
+  section.append(list);
+  panelBody.append(section);
 }
 
 // ---- 6. Mark the chosen buttons ----
 function refreshPressed() {
-  panelBody.querySelectorAll('.option').forEach(function (button) {
+  panelBody.querySelectorAll('.option[data-id]').forEach(function (button) {
     // aria-pressed="true" is both what screen readers announce and what our CSS uses for the highlight
     button.setAttribute('aria-pressed', String(isChosen(button.dataset.group, button.dataset.id)));
   });
@@ -202,6 +292,99 @@ function refreshNote() {
   const result = resolveAtmosphere(choice);                         // ask the recipe what strength was really used
   note.hidden = !result.limited;
   note.textContent = result.limited ? 'On this page the image is limited to ' + Math.round(result.paperStrength * 100) + '% so your writing stays readable.' : '';
+}
+// ---- 6c. Rebuild everything that depends on the photo list ----
+function refreshAll() {
+  buildPanel();                                                     // draw the panel again
+  refreshPressed();                                                 // mark the chosen buttons
+  refreshNote();                                                    // update the strength note
+}
+
+// ---- 6d. A short message line at the top of the panel ----
+function showMessage(text) {
+  panelMessage.textContent = text;
+  panelMessage.hidden = text === '';                                // an empty message hides the line
+}
+
+// A tidy name for a photo, from its file name: "IMG_2041.jpg" -> "IMG_2041"
+function cleanName(fileName) {
+  const withoutEnding = fileName.replace(/\.[^.]+$/, '').trim();    // remove the last dot and everything after it
+  return withoutEnding ? withoutEnding.slice(0, 24) : 'My photo';   // at most 24 characters
+}
+
+// ---- 6e. Add a photo ----
+async function addPhoto(file) {
+  if (photos.length >= MAX_PHOTOS) {
+    showMessage('You can keep up to ' + MAX_PHOTOS + ' photos. Delete one first.');
+    return;
+  }
+  showMessage('Adding your photo...');
+  try {
+    const small = await shrinkImage(file);                          // a smaller copy (photos.js)
+    const record = { id: crypto.randomUUID(), name: cleanName(file.name), blob: small.blob, width: small.width, height: small.height, createdAt: Date.now() };
+    await saveImage(record);                                        // keep it in the database (storage.js)
+    registerPhoto(record);                                          // make its temporary address
+    photos.unshift(record);                                         // newest first
+    buildPanel();                                                   // so its button exists...
+    chooseOption(addTarget, 'photo:' + record.id);                  // ...then use it on the layer whose button was pressed
+    showMessage('Photo added and in use. It stays on this device only.');
+    const again = panelBody.querySelector('[data-action="add-photo"][data-group="' + addTarget + '"]');
+    if (again) {
+      again.focus();                                                // keep the keyboard focus where it was
+    }
+  } catch (error) {
+    // Our own errors ("That file is not a picture.") are friendly. Anything else is probably full storage.
+    showMessage(error && error.name === 'Error' ? error.message : "Couldn't save that photo. Your device storage may be full.");
+  }
+}
+
+// ---- 6f. Delete a photo (the first tap arms the button, the second tap deletes) ----
+function tapDelete(id) {
+  if (pendingDeleteId === id) {
+    removePhoto(id);                                                // second tap: do it
+    return;
+  }
+  pendingDeleteId = id;                                             // first tap: arm it
+  refreshAll();
+  const button = panelBody.querySelector('[data-action="delete-photo"][data-id="' + id + '"]');
+  if (button) {
+    button.focus();                                                 // the panel was rebuilt, so put focus back
+  }
+  clearTimeout(deleteTimer);
+  deleteTimer = setTimeout(function () {                            // if no second tap comes within 3 seconds, disarm
+    pendingDeleteId = null;
+    refreshAll();
+  }, 3000);
+}
+
+async function removePhoto(id) {
+  try {
+    await deleteImage(id);                                          // remove it from the database
+  } catch (error) {
+    showMessage("Couldn't delete that photo.");
+    return;
+  }
+  const imageId = 'photo:' + id;
+  const next = structuredClone(choice);                             // a copy of the current choice
+  let wasInUse = false;
+  if (next.surround.image === imageId) {                            // if a layer was using it, switch that layer to no image
+    next.surround.image = 'none';
+    wasInUse = true;
+  }
+  if (next.page.image === imageId) {
+    next.page.image = 'none';
+    wasInUse = true;
+  }
+  if (wasInUse) {
+    choice = next;
+    setAtmosphere(choice);                                          // apply and save the new choice
+  }
+  forgetPhoto(imageId);                                             // free its temporary address (after the page stopped using it)
+  photos = photos.filter(function (photo) { return photo.id !== id; });
+  pendingDeleteId = null;
+  clearTimeout(deleteTimer);
+  refreshAll();
+  showMessage('Photo deleted.');
 }
 
 // ---- 7. A short colour fade while the atmosphere changes (skipped if animations are turned off) ----
@@ -267,13 +450,39 @@ document.addEventListener('keydown', function (event) {
 
 // ONE listener on the whole body of the panel (event delegation), instead of one per button
 panelBody.addEventListener('click', function (event) {
+    const actionButton = event.target.closest('[data-action]');       // an Add or Delete button?
+  if (actionButton) {
+    if (actionButton.dataset.action === 'add-photo') {
+      addTarget = actionButton.dataset.group;                       // remember which layer it is for
+      fileInput.click();                                            // open the file chooser
+    } else if (actionButton.dataset.action === 'delete-photo') {
+      tapDelete(actionButton.dataset.id);                           // the two-tap delete
+    }
+    return;                                                         // do not also treat it as an option
+  }
   const button = event.target.closest('.option');                   // did the click land on (or inside) a button?
   if (!button) {
     return;                                                         // no: ignore it
   }
   chooseOption(button.dataset.group, button.dataset.id);
 });
+// When a file is chosen in the file chooser
+fileInput.addEventListener('change', function () {
+  const file = fileInput.files[0];                                  // the first chosen file
+  fileInput.value = '';                                             // clear it, so choosing the same file again still counts
+  if (file) {
+    addPhoto(file);
+  }
+});
 
 // ---- 10. Start up ----
 buildPanel();
 refreshPressed();
+// Load the person's saved photos, then rebuild the panel so they appear
+listImages().then(function (records) {
+  photos = records;                                                 // the saved photo records
+  photos.forEach(function (record) { registerPhoto(record); });     // give each a temporary address
+  refreshAll();                                                     // draw them in the panel
+}).catch(function () {
+  // The database could not be read: the panel simply has no photos
+});

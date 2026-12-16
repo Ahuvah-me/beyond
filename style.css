@@ -683,6 +683,71 @@ textarea {
 .option-name {
   font-size: 0.9rem;
 }
+/* The short message line under the panel heading */
+.panel-message {
+  margin: 0;                                  /* no outside space */
+  padding: 0.5rem 1rem;                       /* breathing room inside */
+  font-size: 0.85rem;                         /* a little smaller than normal text */
+  color: var(--soft-text-colour);             /* quieter than the main text */
+  border-bottom: 1px solid var(--line-colour);/* a thin line under it */
+}
+
+/* "Add your own photo" */
+.option-add {
+  align-items: center;                        /* centre the words */
+  text-align: center;
+  border-style: dashed;                       /* a dashed border says "put something here" */
+}
+
+/* The list of the person's photos */
+.photo-list {
+  display: flex;                              /* stack the rows */
+  flex-direction: column;
+  gap: 0.5rem;                                /* space between rows */
+}
+
+.photo-row {
+  display: flex;                              /* picture, name and button side by side */
+  align-items: center;                        /* line them up vertically */
+  gap: 0.75rem;
+}
+
+.photo-thumb {
+  flex: none;                                 /* never shrink the little picture */
+  width: 3rem;
+  height: 2.25rem;
+  border: 1px solid var(--line-colour);
+  border-radius: 6px;
+  background-size: cover;                     /* fill the box with the photo */
+  background-position: center;
+}
+
+.photo-name {
+  flex: 1;                                    /* take the space between the picture and the button */
+  min-width: 0;                               /* allow the name to shrink and show "..." */
+  overflow: hidden;                           /* hide what does not fit */
+  text-overflow: ellipsis;                    /* show "..." instead */
+  white-space: nowrap;                        /* keep the name on one line */
+  font-size: 0.9rem;
+}
+
+.photo-delete {
+  flex: none;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--line-colour);
+  border-radius: 999px;                       /* a pill shape */
+  background: transparent;
+  color: var(--text-colour);
+  font: inherit;                              /* use the app's font, not the browser's button font */
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.photo-delete[data-armed="true"] {            /* after the first tap, it turns red */
+  background: var(--error-colour);
+  color: var(--error-text-colour);
+  border-color: var(--error-colour);
+}
 
 /* The small Soft / Clear / Bold buttons */
 .option-chips {

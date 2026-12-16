@@ -4,8 +4,9 @@
 
 // ---- 1. Settings: names we use in several places ----
 const DB_NAME = 'beyond';      // the name of our database
-const DB_VERSION = 1;          // the version of its structure; raise it when the structure changes
+const DB_VERSION = 2;          // the version of its structure; raise it when the structure changes (2 = the photos store was added)
 const STORE_NAME = 'notes';    // the "table" inside the database where notes live (called an object store)
+const IMAGE_STORE ='images'    // a second "table": the person's own photos for atmospheres
 
 // ---- 2. Opening the database ----
 // We open the database ONCE and keep the promise, so every function reuses the same connection.
@@ -23,14 +24,27 @@ function openDatabase() {
 
     // Runs only when the database is brand new, or when DB_VERSION is higher than the stored one.
     // This is the only place where we may create or change object stores.
-    request.onupgradeneeded = function () {
+        request.onupgradeneeded = function () {
       const database = request.result;
-      // keyPath 'id' means: each note is found by its "id" property (the primary key, like a row's unique number)
-      database.createObjectStore(STORE_NAME, { keyPath: 'id' });
+      // This function runs for a brand-new database (old version 0) AND for an old one that is being upgraded.
+      // So we create each store ONLY if it is missing. Creating one that already exists would throw an error.
+      if (!database.objectStoreNames.contains(STORE_NAME)) {
+        // keyPath 'id' means: each note is found by its "id" property (the primary key, like a row's unique number)
+        database.createObjectStore(STORE_NAME, { keyPath: 'id' });
+      }
+      if (!database.objectStoreNames.contains(IMAGE_STORE)) {
+        database.createObjectStore(IMAGE_STORE, { keyPath: 'id' });   // photos are found by their id too
+      }
     };
 
     request.onsuccess = function () {
-      resolve(request.result);                     // the open database connection
+      const database = request.result;
+      // If another tab of the app later needs to upgrade the database, close this connection so it is not blocked.
+      database.onversionchange = function () {
+        database.close();
+        databasePromise = null;                    // forget the closed connection, so the next call opens a fresh one
+      };
+      resolve(database);                           // the open database connection
     };
 
     request.onerror = function () {
@@ -220,4 +234,47 @@ export async function listTrash() {
       reject(transaction.error);
     };
   });
+}
+
+// ---- 14. Photos (the person's own pictures for atmospheres) ----
+// One small helper runs a single request on the photos store, so the four functions below stay short.
+// "action" receives the store and returns the request to run (put, get, getAll or delete).
+async function withImageStore(mode, action) {
+  const database = await openDatabase();
+
+  return new Promise(function (resolve, reject) {
+    const transaction = database.transaction(IMAGE_STORE, mode);
+    const request = action(transaction.objectStore(IMAGE_STORE));
+
+    transaction.oncomplete = function () {
+      resolve(request.result);                     // whatever the request produced (for delete, nothing)
+    };
+    transaction.onerror = function () {
+      reject(transaction.error);
+    };
+    transaction.onabort = function () {
+      reject(transaction.error);                   // for example when storage is full
+    };
+  });
+}
+
+// Save a photo record: { id, name, blob, width, height, createdAt }. A Blob is the picture's raw bytes.
+export function saveImage(record) {
+  return withImageStore('readwrite', function (store) { return store.put(record); });
+}
+
+// Read one photo record by its id (or undefined if there is none)
+export function getImage(id) {
+  return withImageStore('readonly', function (store) { return store.get(id); });
+}
+
+// Read every photo record, newest first
+export async function listImages() {
+  const records = await withImageStore('readonly', function (store) { return store.getAll(); });
+  return records.sort(function (a, b) { return b.createdAt - a.createdAt; });
+}
+
+// Delete a photo for good
+export function deleteImage(id) {
+  return withImageStore('readwrite', function (store) { return store.delete(id); });
 }
