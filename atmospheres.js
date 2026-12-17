@@ -125,7 +125,7 @@ function hexToRgb(hex) {
   return [0, 2, 4].map(function (i) { return parseInt(h.slice(i, i + 2), 16); });   // read each pair as a number 0 to 255
 }
 
-function luminance(hex) {                                            // how bright a colour looks to the eye (0 to 1)
+export function luminance(hex) {                                            // how bright a colour looks to the eye (0 to 1)
   const parts = hexToRgb(hex).map(function (v) {
     const c = v / 255;                                               // 0 to 1
     return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);   // the standard WCAG formula
@@ -162,6 +162,50 @@ export function limitPaperStrength(paperColours, image, wanted) {
   }
   return strength;
 }
+// ---- 6b. "Full picture": show the picture sharp, and keep the words readable with a light tint and a glow ----
+const FULL_TINT_MIN = 0.18;                                          // always at least this much tint (18%)
+const FULL_TINT_MAX = 0.6;                                           // never more than this, or the picture would no longer look sharp
+const FULL_CONTRAST = 4.5;                                           // the readability we aim for (the glow adds more on top)
+
+// "stats" describes a measured photo: { mean, lightHex, darkHex }. A built-in image has no stats (null).
+export function planFullPicture(paperColours, image, stats) {
+  let dark = isDark(paperColours.background);                        // does the writing need to be light?
+  let text = paperColours.text;                                      // start with the paper's own writing colours
+  let soft = paperColours.soft;
+  let line = paperColours.line;
+  let accent = paperColours.accent;
+  let error = paperColours.error;
+  let scrim = paperColours.background;                               // the tint colour: the paper's own colour
+  let worst = image.colour;                                          // the colour behind a letter in the worst case
+
+  if (stats) {                                                       // a photo we have measured: choose the writing colour from the photo
+    dark = stats.mean < 0.2;                                         // mostly dark photo -> light writing
+    text = dark ? '#fdfaf3' : '#1b1814';
+    scrim = dark ? '#000000' : '#ffffff';                            // dark writing gets a pale tint, light writing a dark one
+    worst = dark ? stats.lightHex : stats.darkHex;                   // light writing suffers on bright spots, dark writing on dark spots
+    soft = text;
+    accent = text;
+    line = mixColours(text, scrim, 0.5);
+    error = dark ? '#ffb4ab' : '#8c1a13';
+  }
+
+  let tint = FULL_TINT_MIN;                                          // raise the tint 2% at a time until the worst case is readable
+  while (tint < FULL_TINT_MAX && contrastRatio(text, mixColours(worst, scrim, tint)) < FULL_CONTRAST) {
+    tint = Math.round((tint + 0.02) * 100) / 100;                    // rounded to avoid 0.30000000000000004
+  }
+  const behind = mixColours(worst, scrim, tint);                     // what the worst spot looks like after the tint
+  const limited = contrastRatio(text, behind) < FULL_CONTRAST;       // true if even the maximum tint was not enough
+  if (contrastRatio(soft, behind) < FULL_CONTRAST) { soft = text; }  // small text must pass too, else it borrows the main colour
+  if (contrastRatio(error, behind) < FULL_CONTRAST) { error = text; }
+  if (contrastRatio(accent, behind) < 3) { accent = text; }          // the cursor needs 3 to 1
+
+  return {
+    text: text, soft: soft, line: line, accent: accent, error: error,
+    scrim: scrim, tint: tint, dark: dark, limited: limited,
+    glow: '0 0 2px ' + scrim + ', 0 0 6px ' + scrim + ', 0 0 12px ' + scrim   // a soft halo behind every letter
+  };
+}
+
 // ---- 7. Find an item by its id, or fall back to the first one ----
 function findById(list, id) {
   return list.find(function (item) { return item.id === id; }) || list[0];
@@ -190,15 +234,22 @@ function pickImage(list, id, photoUrls, onPaper, paperIsDark) {
 }
 
 // ---- 8. Turn a choice into the CSS variables the page understands ----
-export function resolveAtmosphere(rawChoice, photoUrls) {
+export function resolveAtmosphere(rawChoice, photoUrls, photoStats) {
   const choice = normaliseChoice(rawChoice);
   const s = findById(PALETTES, choice.surround.palette).surround;    // the colours around you
   const p = findById(PALETTES, choice.page.palette).paper;           // the colours of the paper
     const urls = photoUrls || {};                                      // no photos known: an empty map
   const sImage = pickImage(SURROUND_IMAGES, choice.surround.image, urls, false, false);
   const pImage = pickImage(PAPER_IMAGES, choice.page.image, urls, true, isDark(p.background));
+   const stats = photoStats || {};                                    // measurements of the person's photos (may be empty)
+  const pictureOnPaper = pImage.where === 'paper' && pImage.css !== 'none';   // is there a real picture on the paper?
+  const measured = !isPhotoId(choice.page.image) || Boolean(stats[choice.page.image]);   // a photo must be measured first
+  const plan = (choice.page.strength === 'full' && pictureOnPaper && measured)
+    ? planFullPicture(p, pImage, isPhotoId(choice.page.image) ? stats[choice.page.image] : null)
+    : null;                                                          // null = the normal Soft / Clear / Bold way
   const wanted = PAPER_STRENGTHS[choice.page.strength] || PAPER_STRENGTHS.clear;
-  const paperStrength = limitPaperStrength(p, pImage, wanted);
+  const paperStrength = plan ? 1 : limitPaperStrength(p, pImage, wanted);   // a full picture is drawn at full strength
+  const t = plan || { text: p.text, soft: p.soft, line: p.line, accent: p.accent, error: p.error };   // the writing colours actually used
 
   const variables = {
     '--page-background': s.page,
@@ -213,11 +264,11 @@ export function resolveAtmosphere(rawChoice, photoUrls) {
     '--error-colour': s.error,
     '--error-text-colour': s.errorText,
     '--paper-background': p.background,
-    '--paper-text-colour': p.text,
-    '--paper-soft-colour': p.soft,
-    '--paper-line-colour': p.line,
-    '--paper-accent-colour': p.accent,
-    '--paper-error-colour': p.error,
+    '--paper-text-colour': t.text,
+    '--paper-soft-colour': t.soft,
+    '--paper-line-colour': t.line,
+    '--paper-accent-colour': t.accent,
+    '--paper-error-colour': t.error,
     '--surround-image': sImage.css,
     '--surround-size': sImage.size,
     '--surround-opacity': String(SURROUND_STRENGTHS[choice.surround.strength] || 1),
@@ -226,15 +277,19 @@ export function resolveAtmosphere(rawChoice, photoUrls) {
     '--paper-position': pImage.position,
     '--paper-repeat': pImage.repeat,
     '--paper-opacity': String(paperStrength),
+    '--paper-scrim': plan ? plan.scrim + Math.round(plan.tint * 255).toString(16).padStart(2, '0') : 'transparent',   // the tint: a colour plus its see-through amount
+    '--paper-glow': plan ? plan.glow : 'none',                       // the halo behind the letters
     '--lines-image': pImage.where === 'lines' ? pImage.css : 'none',
     '--surround-colour-scheme': isDark(s.page) ? 'dark' : 'light',   // makes scrollbars and form controls match
-    '--paper-colour-scheme': isDark(p.background) ? 'dark' : 'light'
+        '--paper-colour-scheme': (plan ? plan.dark : isDark(p.background)) ? 'dark' : 'light'
   };
 
     return {
     variables: variables,                                            // the map of CSS variables
     themeColour: s.page,                                             // for the phone's browser bar (step 4)
-    limited: paperStrength < wanted,                                 // true when we had to weaken the image
+    limited: plan ? plan.limited : paperStrength < wanted,           // true when we had to weaken the image (or the tint is at its maximum)
+    full: Boolean(plan),                                             // true when a full picture is showing
+    tint: plan ? plan.tint : 0,                                      // how much tint (0 to 1)
     paperStrength: paperStrength                                     // the strength actually used on the paper (0 to 1)
   };
 }

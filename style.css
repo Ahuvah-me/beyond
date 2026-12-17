@@ -34,6 +34,8 @@
   --paper-position: 0 0;            /* where it sits on the paper */
   --paper-repeat: repeat;           /* repeat = tile it; no-repeat = draw it once */
   --paper-opacity: 0.45;            /* how strong it is (kept low so words stay readable) */
+  --paper-scrim: transparent;       /* a light tint over the picture (used by the Full picture strength) */
+  --paper-glow: none;               /* a soft halo behind every letter (also Full picture) */
   --lines-image: none;              /* ruled lines, drawn on the writing box itself */
   --surround-colour-scheme: light;  /* "dark" makes scrollbars and form controls dark around the paper */
   --paper-colour-scheme: light;     /* the same, for the paper */
@@ -290,11 +292,12 @@ textarea {
   z-index: -1;                      /* behind the title, the writing and the footer */
   pointer-events: none;             /* never block clicks or typing */
   border-radius: inherit;           /* round corners like the paper */
-  background-image: var(--paper-image);
-  background-size: var(--paper-size);
-  background-position: var(--paper-position);
-  background-repeat: var(--paper-repeat);
-  opacity: var(--paper-opacity);    /* fades only the picture */
+  /* Two layers: the tint on top (a flat colour made from a one-colour gradient), the picture underneath */
+  background-image: linear-gradient(var(--paper-scrim), var(--paper-scrim)), var(--paper-image);
+  background-size: 100% 100%, var(--paper-size);
+  background-position: 0 0, var(--paper-position);
+  background-repeat: no-repeat, var(--paper-repeat);
+  opacity: var(--paper-opacity);    /* fades the picture (and the tint with it) */
 }
 
 .editor:focus-within {
@@ -310,6 +313,7 @@ textarea {
   color: var(--paper-text-colour);
   caret-color: var(--paper-accent-colour);
   font-family: var(--writing-font);
+  text-shadow: var(--paper-glow);   /* a soft halo, only when a full picture is on the page */  
 }
 
 .note-title {
@@ -348,6 +352,7 @@ textarea {
   padding-top: 0.5rem;
   font-size: 0.85rem;
   color: var(--paper-soft-colour);
+  text-shadow: var(--paper-glow);
 }
 
 .word-count {

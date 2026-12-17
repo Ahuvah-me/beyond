@@ -3,7 +3,7 @@
 
 // Bring in the recipe lists and the apply tools
 import { PALETTES, SURROUND_IMAGES, PAPER_IMAGES, resolveAtmosphere } from './atmospheres.js';
-import { loadChoice, setAtmosphere, registerPhoto, getPhotoUrl, forgetPhoto } from './apply-atmosphere.js';   // the photo helpers are new
+import { loadChoice, setAtmosphere, registerPhoto, getPhotoUrl, forgetPhoto, getCurrentResult } from './apply-atmosphere.js';   // the photo helpers are new
 import { listImages, saveImage, deleteImage } from './storage.js';   // the database functions for photos
 import { shrinkImage } from './photos.js';                           // makes a photo smaller
 
@@ -47,6 +47,8 @@ const STRENGTH_OPTIONS = [
   { id: 'clear', name: 'Clear' },
   { id: 'bold', name: 'Bold' }
 ];
+// The page has a fourth strength: the full, sharp picture
+const PAGE_STRENGTH_OPTIONS = STRENGTH_OPTIONS.concat([{ id: 'full', name: 'Full picture' }]);
 
 // How to draw a small preview of an image inside its button
 function previewFor(image) {
@@ -131,10 +133,10 @@ function getGroups() {
   {
     key: 'page-strength',
     title: 'Page image strength',
-    hint: 'Your words always stay readable: a strong image is weakened automatically.',
+    hint: 'Full picture shows the image sharp, with a soft tint and glow behind your words. Soft, Clear and Bold keep it gentle.',
     chips: true,
     noteId: 'strength-note',                                        // a message appears here when an image had to be weakened
-    options: STRENGTH_OPTIONS
+    options: PAGE_STRENGTH_OPTIONS
   }
 ];
 }
@@ -289,10 +291,24 @@ function refreshPressed() {
 // ---- 6b. Tell the person when a page image was weakened to keep their words readable ----
 function refreshNote() {
   const note = document.getElementById('strength-note');
-  const result = resolveAtmosphere(choice);                         // ask the recipe what strength was really used
-  note.hidden = !result.limited;
-  note.textContent = result.limited ? 'On this page the image is limited to ' + Math.round(result.paperStrength * 100) + '% so your writing stays readable.' : '';
+  const result = getCurrentResult() || resolveAtmosphere(choice);   // what was really applied (photos included)
+  let text = '';
+  if (result.full) {
+    text = 'Full picture: a ' + Math.round(result.tint * 100) + '% tint and a soft glow keep your words readable.';
+    if (result.limited) {
+      text += ' This picture is very busy, so the tint is at its maximum.';
+    }
+  } else if (result.limited) {
+    text = 'On this page the image is limited to ' + Math.round(result.paperStrength * 100) + '% so your writing stays readable.';
+  }
+  note.hidden = text === '';                                        // hide the line when there is nothing to say
+  note.textContent = text;
 }
+
+// The atmosphere can change by itself (a photo finishes loading), so refresh the message when it does
+document.addEventListener('beyond:atmosphere', refreshNote);
+
+
 // ---- 6c. Rebuild everything that depends on the photo list ----
 function refreshAll() {
   buildPanel();                                                     // draw the panel again

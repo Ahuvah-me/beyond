@@ -4,6 +4,7 @@
 // Bring in the recipe tools from atmospheres.js, and the photo reader from storage.js
 import { resolveAtmosphere, normaliseChoice, isPhotoId } from './atmospheres.js';
 import { getImage } from './storage.js';
+import { measurePhoto } from './photos.js';                  // measures how bright a photo is
 
 // The two names under which we save things in the browser's small storage
 const CHOICE_KEY = 'beyond-atmosphere';           // the person's choice, e.g. which palette and image
@@ -12,6 +13,13 @@ const CACHE_KEY = 'beyond-atmosphere-vars';       // the finished CSS variables,
 // Temporary addresses for the person's photos: { 'photo:abc': 'blob:http://...' }.
 // They are made fresh each time the app opens, because they stop working when the page closes.
 const photoUrls = {};
+
+// What we measured about each photo (how bright it is): { 'photo:abc': { mean, lightHex, darkHex } }
+const photoStats = {};
+const measuring = {};                                       // photos being measured right now, so none is measured twice
+
+// The last result of applying a choice, so other files (the picker) can read it
+let lastResult = null;
 
 // The choice currently shown (so a late-arriving photo never overwrites a newer choice)
 let currentChoice = null;
@@ -31,6 +39,14 @@ export function registerPhoto(record) {
   const id = 'photo:' + record.id;
   if (!photoUrls[id]) {
     photoUrls[id] = URL.createObjectURL(record.blob);       // an address like blob:http://... that points at the picture in memory
+  }  if (!photoStats[id] && !measuring[id]) {                  // measure its brightness in the background
+    measuring[id] = true;
+    measurePhoto(record.blob).then(function (stats) {
+      photoStats[id] = stats;                               // remember the measurement
+      if (currentChoice) {
+        applyChoice(currentChoice);                         // draw again now that we know how bright it is
+      }
+    }).catch(function () { /* could not measure: a full picture just falls back to the normal strengths */ });
   }
   return photoUrls[id];
 }
@@ -54,13 +70,15 @@ export function forgetPhoto(id) {
   if (photoUrls[id]) {
     URL.revokeObjectURL(photoUrls[id]);                     // free the memory the address was holding
     delete photoUrls[id];
-  }
+  }  delete photoStats[id];                                    // its measurement is no longer needed
+  delete measuring[id];
 }
 
 // ---- 3. Put a choice onto the page ----
 export function applyChoice(choice) {
   currentChoice = choice;
-  const result = resolveAtmosphere(choice, photoUrls);      // the recipe -> { variables, themeColour, limited, paperStrength }
+  const result = resolveAtmosphere(choice, photoUrls, photoStats);   // the recipe -> { variables, themeColour, limited, paperStrength, full, tint }
+  lastResult = result;                                      // keep it for getCurrentResult
   const style = document.documentElement.style;             // the style of the <html> element: variables set here reach everything
   Object.entries(result.variables).forEach(function (pair) {
     style.setProperty(pair[0], pair[1]);                    // pair = [name, value], e.g. ['--page-background', '#f6f1e7']
@@ -69,7 +87,13 @@ export function applyChoice(choice) {
   if (themeMeta) {
     themeMeta.setAttribute('content', result.themeColour);
   }
+  document.dispatchEvent(new CustomEvent('beyond:atmosphere'));   // tells the picker to refresh its message
   return result;
+}
+
+// The result of the most recent apply (or null before the first one)
+export function getCurrentResult() {
+  return lastResult;
 }
 
 // ---- 4. Save a choice, plus the finished variables for instant loading next time ----
