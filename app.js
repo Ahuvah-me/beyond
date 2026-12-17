@@ -3,6 +3,8 @@ import { createNote, saveNote, getNote, listNotes, getLatestNote, requestPersist
 // Bring in the atmosphere tools, and apply the saved atmosphere straight away
 import { startAtmosphere } from './apply-atmosphere.js';
 startAtmosphere();
+import { startLayout } from './layout.js';                       // the page size (full, centred, narrow, compact)
+startLayout();                                                    // apply the saved page size as soon as the app starts
 
 // Load the atmosphere picker (it sets itself up when it loads)
 import './atmosphere-picker.js';                                                // runs as soon as this file loads

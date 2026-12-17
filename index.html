@@ -22,6 +22,12 @@
     } catch (error) {
       // Nothing saved or damaged data: the page simply starts with the default look.
     }
+    try {                                                                         // the page size, also applied before the first paint
+      var layout = JSON.parse(localStorage.getItem('beyond-layout'));
+      document.documentElement.setAttribute('data-page', (layout && layout.page) || 'centred');   // no saved choice: centred
+    } catch (error) {
+      document.documentElement.setAttribute('data-page', 'centred');
+    }
   </script>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -108,7 +114,7 @@
   <!-- The atmosphere panel. Hidden until the palette button is pressed. JavaScript fills in the buttons. -->
   <section class="atmosphere-panel" id="atmosphere-panel" aria-label="Choose an atmosphere" hidden>
     <div class="panel-head">
-      <h2 class="panel-title">Atmosphere</h2>
+    <h2 class="panel-title">Layout and atmosphere</h2>
       <button type="button" class="panel-close" id="atmosphere-close" aria-label="Close the atmosphere panel">&times;</button>
     </div>
         <!-- Short messages such as "Photo added." role="status" lets screen readers announce changes politely. -->

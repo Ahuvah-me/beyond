@@ -48,7 +48,8 @@
 
   /* Sizes */
   --sidebar-width: 18rem;           /* how wide the side panel is */
-  --paper-max-width: none;          /* "none" = fill the page. Try 60rem for a narrower sheet */
+  --paper-max-width: none;          /* "none" = fill the page. Wider screens set a value from the page size choice */
+  --paper-flex: 1 1 0;              /* grow to fill the height. Compact sets a fixed height instead */
   --corner-roundness: 12px;
   --slide-speed: 0.25s;             /* how fast the panel slides */
 }
@@ -268,7 +269,7 @@ textarea {
    The paper
    ---------------------------------------------------------- */
 .editor {
-  flex: 1;                          /* fill the height left under the top bar */
+  flex: var(--paper-flex);          /* fill the height left under the top bar (or a fixed height for Compact) */
   min-height: 0;                    /* allow the inner writing box to scroll instead of growing the page */
   width: 100%;
   max-width: var(--paper-max-width);
@@ -444,6 +445,20 @@ textarea {
 
   .editor {
     padding: 2rem 2.5rem;
+  }
+
+  /* The page size choice. These are inside the wider-screens block, so a phone ignores them and always fills the screen. */
+  :root[data-page="centred"] {
+    --paper-max-width: 46rem;       /* about 70 characters per line: comfortable to read */
+  }
+
+  :root[data-page="narrow"] {
+    --paper-max-width: 34rem;
+  }
+
+  :root[data-page="compact"] {
+    --paper-max-width: 46rem;
+    --paper-flex: 0 1 34rem;        /* do not grow; start 34rem tall; shrink if the screen is shorter */
   }
 }
 /* ----------------------------------------------------------

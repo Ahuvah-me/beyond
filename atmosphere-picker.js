@@ -6,6 +6,7 @@ import { PALETTES, SURROUND_IMAGES, PAPER_IMAGES, resolveAtmosphere } from './at
 import { loadChoice, setAtmosphere, registerPhoto, getPhotoUrl, forgetPhoto, getCurrentResult } from './apply-atmosphere.js';   // the photo helpers are new
 import { listImages, saveImage, deleteImage } from './storage.js';   // the database functions for photos
 import { shrinkImage } from './photos.js';                           // makes a photo smaller
+import { PAGE_SIZES, loadLayout, setLayout } from './layout.js';   // the page size choice
 
 // ---- 1. Grab the elements we need, once ----
 const panel = document.getElementById('atmosphere-panel');          // the whole panel
@@ -23,6 +24,7 @@ document.body.append(fileInput);                                    // it must b
 
 // ---- 2. What is chosen right now ----
 let choice = loadChoice();                                          // the saved choice (or the default)
+let layout = loadLayout();                                          // the saved page size (or the default)
 let fadeTimer = null;                                               // remembers the timer that ends the colour fade
 let photos = [];                                                    // the person's photo records, newest first
 let addTarget = 'page-image';                                       // which group's "Add" button was pressed last
@@ -95,6 +97,13 @@ function imageOptions(list) {
 function getGroups() {
   return [
   {
+    key: 'layout-page',
+    title: 'Page size',
+    hint: 'On a laptop or tablet. On a phone the page always fills the screen.',
+    chips: true,                                                    // small text buttons
+    options: PAGE_SIZES
+  },
+  {
     key: 'set',
     title: 'Matched sets',
     hint: 'Sets the look around you and your page together.',
@@ -142,6 +151,9 @@ function getGroups() {
 }
 // ---- 4. Is this button the one currently chosen? ----
 function isChosen(groupKey, id) {
+  if (groupKey === 'layout-page') {
+    return layout.page === id;                                      // the page size is saved separately from the atmosphere
+  }
   if (groupKey === 'set') {
     return choice.surround.palette === id && choice.page.palette === id;   // both layers use this palette
   }
@@ -418,6 +430,11 @@ function fadeColours() {
 
 // ---- 8. A button was chosen ----
 function chooseOption(groupKey, id) {
+  if (groupKey === 'layout-page') {
+    layout = setLayout({ page: id });                               // apply and save the page size (no colour fade needed)
+    refreshPressed();                                               // move the highlight to the new button
+    return;                                                         // nothing else to do
+  }
   const next = structuredClone(choice);                             // a full copy, so we never change the saved choice halfway
   if (groupKey === 'set') {
     next.surround.palette = id;                                     // both layers take the palette...
