@@ -104,6 +104,13 @@ function getGroups() {
     options: PAGE_SIZES
   },
   {
+    key: 'layout-prompt',
+    title: 'Writing prompt',
+    hint: 'A line above the page that invites you to write.',
+    chips: true,
+    options: [{ id: 'on', name: 'Show' }, { id: 'off', name: 'Hide' }]
+  },
+  {
     key: 'set',
     title: 'Matched sets',
     hint: 'Sets the look around you and your page together.',
@@ -153,6 +160,9 @@ function getGroups() {
 function isChosen(groupKey, id) {
   if (groupKey === 'layout-page') {
     return layout.page === id;                                      // the page size is saved separately from the atmosphere
+  }
+  if (groupKey === 'layout-prompt') {
+    return layout.prompt === id;                                    // the prompt bar is shown ("on") or hidden ("off")
   }
   if (groupKey === 'set') {
     return choice.surround.palette === id && choice.page.palette === id;   // both layers use this palette
@@ -430,8 +440,9 @@ function fadeColours() {
 
 // ---- 8. A button was chosen ----
 function chooseOption(groupKey, id) {
-  if (groupKey === 'layout-page') {
-    layout = setLayout({ page: id });                               // apply and save the page size (no colour fade needed)
+    if (groupKey === 'layout-page' || groupKey === 'layout-prompt') {
+    const field = groupKey === 'layout-page' ? 'page' : 'prompt';   // which part of the layout this button changes
+    layout = setLayout({ ...layout, [field]: id });                 // apply and save it (the other part stays as it was)
     refreshPressed();                                               // move the highlight to the new button
     return;                                                         // nothing else to do
   }
@@ -451,6 +462,11 @@ function chooseOption(groupKey, id) {
   refreshPressed();
   refreshNote();
 }
+// The layout can also change outside the panel (the prompt's own Hide button), so keep the buttons in step
+document.addEventListener('beyond:layout', function () {
+  layout = loadLayout();                                            // read the saved layout again
+  refreshPressed();                                                 // and highlight the right buttons
+});
 
 // ---- 9. Open and close the panel ----
 function openPanel() {

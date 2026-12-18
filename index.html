@@ -25,8 +25,10 @@
     try {                                                                         // the page size, also applied before the first paint
       var layout = JSON.parse(localStorage.getItem('beyond-layout'));
       document.documentElement.setAttribute('data-page', (layout && layout.page) || 'centred');   // no saved choice: centred
+      document.documentElement.setAttribute('data-prompt', layout && layout.prompt === 'off' ? 'off' : 'on');
     } catch (error) {
       document.documentElement.setAttribute('data-page', 'centred');
+      document.documentElement.setAttribute('data-prompt', 'on');
     }
   </script>
   <link rel="stylesheet" href="style.css">
@@ -86,7 +88,27 @@
           </svg>
         </button>
       </header>
-
+      <!-- The writing prompt. It uses the same width rules as the paper, so the two always line up. -->
+      <section class="prompt-bar" id="prompt-bar" aria-label="Writing prompt">
+        <svg class="prompt-mark" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+          <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" fill="currentColor"></path>
+        </svg>
+        <p class="prompt-text" id="prompt-text" aria-live="polite"></p>
+        <div class="prompt-actions">
+          <button type="button" class="prompt-button" id="prompt-use" title="Use this prompt in my note" aria-label="Use this prompt in my note">Use</button>
+          <button type="button" class="prompt-icon" id="prompt-shuffle" title="Another prompt" aria-label="Show another prompt">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+              <path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+          </button>
+          <button type="button" class="prompt-icon" id="prompt-hide" title="Hide the prompt (bring it back from the palette button)" aria-label="Hide the prompt">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+              <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+            </svg>
+          </button>
+        </div>
+      </section>
+      
       <section class="editor" aria-label="Writing area">
         <input id="note-title" class="note-title" type="text" placeholder="Title your thoughts" aria-label="Title" autocomplete="off">
         <textarea id="note-body" class="note-body" placeholder="Engage your mind" aria-label="Your writing"></textarea>

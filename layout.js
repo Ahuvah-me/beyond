@@ -11,12 +11,12 @@ export const PAGE_SIZES = [
   { id: 'compact', name: 'Compact' }                      // centred AND shorter, like a sheet lying on a desk
 ];
 
-export const DEFAULT_LAYOUT = { page: 'centred' };        // what a first-time visitor gets
-
+export const DEFAULT_LAYOUT = { page: 'centred', prompt: 'on' };   // what a first-time visitor gets (the prompt bar is shown)
 // Fill in anything missing or unknown, so damaged saved data can never break the app
 export function normaliseLayout(saved) {
   const page = saved && PAGE_SIZES.some(function (size) { return size.id === saved.page; }) ? saved.page : DEFAULT_LAYOUT.page;
-  return { page: page };
+  const prompt = saved && saved.prompt === 'off' ? 'off' : 'on';   // anything other than "off" means on
+  return { page: page, prompt: prompt };
 }
 
 // Read the saved layout (or the default)
@@ -32,6 +32,8 @@ export function loadLayout() {
 // Put a layout on the page. The CSS reads the data-page attribute: :root[data-page="compact"] { ... }
 function applyLayout(layout) {
   document.documentElement.dataset.page = layout.page;
+  document.documentElement.dataset.prompt = layout.prompt;          // the CSS hides the prompt bar when this is "off"
+  document.dispatchEvent(new CustomEvent('beyond:layout'));         // tells other files (the picker) that the layout changed
 }
 
 // Change the layout: apply it AND remember it

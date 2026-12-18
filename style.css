@@ -434,6 +434,78 @@ textarea {
     transition: none !important;
   }
 }
+/* ----------------------------------------------------------
+   The writing prompt bar (same width rules as the paper)
+   ---------------------------------------------------------- */
+.prompt-bar {
+  display: flex;                       /* star, prompt and buttons in one row */
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: var(--paper-max-width);   /* the SAME variable as the paper, so both are always the same width */
+  margin: 0 auto;                      /* centred, like the paper */
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--line-colour);
+  border-radius: var(--corner-roundness);
+  background: color-mix(in srgb, var(--surface-background) 88%, transparent);   /* a see-through panel, so words stay readable over a picture */
+  color: var(--text-colour);
+}
+
+:root[data-prompt="off"] .prompt-bar {
+  display: none;                       /* hidden when the person turned the prompt off */
+}
+
+.prompt-mark {
+  flex: none;                          /* never shrink the little star */
+  color: var(--accent-colour);
+}
+
+.prompt-text {
+  flex: 1;                             /* take the space between the star and the buttons */
+  min-width: 0;                        /* let long prompts wrap instead of pushing the buttons off */
+  margin: 0;
+  font-family: var(--heading-font);
+  font-style: italic;
+  line-height: 1.4;
+}
+
+.prompt-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.prompt-button,
+.prompt-icon {
+  display: grid;                       /* centre the content */
+  place-items: center;
+  min-width: 2rem;
+  height: 2rem;
+  padding: 0 0.6rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--soft-text-colour);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.prompt-icon {
+  padding: 0;
+  width: 2rem;
+}
+
+.prompt-button {
+  border-color: var(--line-colour);    /* "Use" has an outline, so it reads as the main action */
+  color: var(--text-colour);
+}
+
+.prompt-button:hover,
+.prompt-icon:hover {
+  background: var(--active-background);
+}
 
 /* ----------------------------------------------------------
    Wider screens: a little more room
