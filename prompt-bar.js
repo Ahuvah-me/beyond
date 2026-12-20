@@ -2,6 +2,7 @@
 
 import { PROMPTS, promptIndexForToday, shuffledIndex } from './prompts.js';
 import { loadLayout, setLayout } from './layout.js';
+import { markBaseline } from './today.js';                       // so an inserted prompt does not count as words you wrote
 
 const textElement = document.getElementById('prompt-text');         // where the prompt appears
 const shuffleButton = document.getElementById('prompt-shuffle');
@@ -56,6 +57,7 @@ function usePrompt() {
   bodyInput.value = before + inserted + after;
   const cursor = start + inserted.length;                           // put the cursor after the inserted prompt
   bodyInput.setSelectionRange(cursor, cursor);
+  markBaseline();                                                   // the prompt's words are not your words
   bodyInput.dispatchEvent(new Event('input', { bubbles: true }));  // so app.js saves and recounts the words
   bodyInput.focus();
 }

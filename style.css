@@ -92,34 +92,91 @@ textarea {
 }
 
 /* ----------------------------------------------------------
-   The side panel (aside)
+   The side panel (aside), styled like Chrome's vertical tabs
+   Each note is a rounded tab. The open note takes the page colour and reaches the edge,
+   with curved "shoulders" above and below, so it flows into the page.
    ---------------------------------------------------------- */
 .sidebar {
+  --tab-gap: 0.75rem;               /* the space kept free on the right of every tab except the open one */
+  --flare: 0.75rem;                 /* the size of the curved shoulders */
   width: var(--sidebar-width);
   flex-shrink: 0;                   /* never let the main area squash the panel */
   background: var(--sidebar-background);
-  border-right: 1px solid var(--line-colour);
-  padding: 1.25rem 1rem;
+  box-shadow: inset -1px 0 0 var(--line-colour);   /* a thin edge (a shadow, so the open tab can cover it) */
+  padding: 1rem 0 1rem 0.75rem;     /* no padding on the right: the open tab must touch the edge */
   display: flex;
-  flex-direction: column;           /* top row, search, list: top to bottom */
-  gap: 1rem;
+  flex-direction: column;           /* top row, search, tabs: top to bottom */
+  gap: 0.75rem;
+  overflow-x: hidden;
   overflow-y: auto;                 /* a long list scrolls inside the panel */
 }
 
 .sidebar-top {
   display: flex;
-  justify-content: space-between;   /* name on the left, button on the right */
   align-items: center;
   gap: 0.5rem;
+  margin-right: var(--tab-gap);
 }
 
 .app-name {
+  flex: 1;                          /* the name takes the space between the arrow and the button */
+  min-width: 0;
   margin: 0;
   font-family: var(--heading-font);
   font-size: 1.4rem;
 }
 
+/* The collapse arrow inside the aside */
+.aside-collapse {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--soft-text-colour);
+  cursor: pointer;
+}
+
+.aside-collapse:hover {
+  background: var(--active-background);
+  color: var(--text-colour);
+}
+
+/* The slim tab on the left edge that opens the aside again (only while the aside is closed) */
+.aside-tab {
+  display: none;
+  position: fixed;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 15;
+  width: 1.25rem;
+  height: 3.5rem;
+  padding: 0;
+  place-items: center;
+  border: 1px solid var(--line-colour);
+  border-left: 0;
+  border-radius: 0 10px 10px 0;
+  background: var(--surface-background);
+  color: var(--soft-text-colour);
+  opacity: 0.85;
+  cursor: pointer;
+}
+
+.aside-tab:hover {
+  opacity: 1;
+  color: var(--text-colour);
+}
+
+.app.sidebar-closed .aside-tab {
+  display: grid;
+}
+
 .new-note {
+  flex: none;
   border: none;
   border-radius: 999px;             /* a huge radius makes a pill shape */
   background: var(--accent-colour);
@@ -130,7 +187,8 @@ textarea {
 }
 
 .search {
-  width: 100%;
+  width: auto;                      /* stretches across the panel, leaving the right gap */
+  margin-right: var(--tab-gap);
   border: 1px solid var(--line-colour);
   border-radius: 999px;
   background: var(--surface-background);
@@ -148,14 +206,15 @@ textarea {
   gap: 0.5rem;
 }
 
-/* Each row in the list is a real button, so the keyboard and screen readers can use it */
+/* Each tab is a real button, so the keyboard and screen readers can use it */
 .note-item {
+  position: relative;               /* the curved shoulders are placed relative to the tab */
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
-  width: 100%;                      /* fill the row */
-  padding: 0.75rem;
-  border: 1px solid transparent;    /* invisible now, so the active one does not shift when it gets a colour */
+  width: calc(100% - var(--tab-gap));   /* a closed tab stops short of the edge */
+  padding: 0.7rem 0.8rem;
+  border: 0;
   border-radius: 10px;
   background: transparent;
   color: inherit;                   /* buttons do not inherit text colour or font by default */
@@ -170,12 +229,36 @@ textarea {
 
 .note-item:focus-visible {
   outline: 2px solid var(--accent-colour);
-  outline-offset: 2px;
+  outline-offset: -2px;             /* inside the tab, so the panel edge cannot cut it off */
 }
 
-.note-item.is-active {
-  background: var(--active-background);
-  border-color: var(--line-colour);
+/* The open tab: page colour, reaches the edge, rounded on the left, square on the right */
+.note-item.is-active,
+.note-item.is-active:hover {
+  width: 100%;
+  border-radius: 12px 0 0 12px;
+  background: var(--page-background);
+}
+
+/* The curved shoulders: a quarter-circle cut out of a square, above and below the open tab */
+.note-item.is-active::before,
+.note-item.is-active::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  width: var(--flare);
+  height: var(--flare);
+  pointer-events: none;
+}
+
+.note-item.is-active::before {      /* above the tab */
+  top: calc(-1 * var(--flare));
+  background: radial-gradient(circle at 0 0, transparent var(--flare), var(--page-background) calc(var(--flare) + 0.5px));
+}
+
+.note-item.is-active::after {       /* below the tab */
+  bottom: calc(-1 * var(--flare));
+  background: radial-gradient(circle at 0 100%, transparent var(--flare), var(--page-background) calc(var(--flare) + 0.5px));
 }
 
 /* Long titles and previews are cut with "..." instead of wrapping or overflowing */
@@ -199,7 +282,7 @@ textarea {
 }
 
 .list-empty {
-  margin: 0;
+  margin: 0 var(--tab-gap) 0 0;
   padding: 0 0.25rem;
   color: var(--soft-text-colour);
   font-style: italic;
@@ -238,15 +321,34 @@ textarea {
   opacity: var(--surround-opacity); /* fades only the picture, never the content */
 }
 
-.topbar {
+.topbar {                           /* THE ONE TOP STRIP: tools on the left, the atmosphere button in the top right corner */
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  min-height: 2.5rem;
 }
 
-.toggle, delete-button {
+.topbar-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+:root[data-strip="off"] .topbar-tools {
+  display: none;                    /* the person hid the tools; the atmosphere button always stays */
+}
+
+.topbar-middle {
+  flex: 1;                          /* takes the space between the tools and the atmosphere button */
+  min-width: 0;
+  text-align: center;
+}
+
+.toggle {
   display: grid;                    /* a quick way to centre the icon inside */
   place-items: center;
+  flex: none;
   width: 2.5rem;
   height: 2.5rem;
   border: 1px solid var(--line-colour);
@@ -257,12 +359,17 @@ textarea {
 }
 
 .greeting {
+  display: inline-block;
+  max-width: 100%;
   margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--soft-text-colour);
   font-style: italic;
-  padding: 0.15rem 0.7rem;          /* NEW: breathing room inside the pill */
-  border-radius: 999px;             /* NEW: pill shape */
-  background: color-mix(in srgb, var(--page-background) 85%, transparent);   /* NEW: a see-through pill, so the words stay readable over a picture */
+  padding: 0.15rem 0.7rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--page-background) 85%, transparent);   /* a see-through pill, so the words stay readable over a picture */
 }
 
 /* ----------------------------------------------------------
@@ -434,6 +541,193 @@ textarea {
     transition: none !important;
   }
 }
+
+/* ----------------------------------------------------------
+   The strip chips, the bottom strip, the words progress bar, and focus mode
+   ---------------------------------------------------------- */
+.strip-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 2.5rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--line-colour);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-background) 88%, transparent);
+  color: var(--text-colour);
+  font: inherit;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.strip-chip:hover {
+  background-color: var(--active-background);
+}
+
+.strip-chip[aria-pressed="true"] {     /* a running sprint */
+  border-color: var(--accent-colour);
+  color: var(--accent-colour);
+}
+
+.visually-hidden {                     /* heard by screen readers, invisible to the eye */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* A short message that floats under the top strip, so it never becomes a second strip */
+.strip-message {
+  position: absolute;
+  top: 4.25rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  width: max-content;
+  max-width: min(32rem, calc(100% - 2rem));
+  margin: 0;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--line-colour);
+  border-radius: var(--corner-roundness);
+  background: var(--surface-background);
+  color: var(--text-colour);
+  font-size: 0.85rem;
+  text-align: center;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+}
+
+/* THE ONE BOTTOM STRIP: the same width as the paper */
+.below-paper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: var(--paper-max-width);
+  margin: 0 auto;
+}
+
+.below-paper .strip-chip,
+.delete-button {
+  height: 2.25rem;
+}
+
+.delete-button {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.95rem;
+  border: 1px solid color-mix(in srgb, var(--error-colour) 55%, var(--line-colour));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-background) 88%, transparent);
+  color: var(--error-colour);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.delete-button:hover {
+  background: var(--error-colour);
+  border-color: var(--error-colour);
+  color: var(--error-text-colour);
+}
+
+/* The words chip is also the daily-goal bar */
+.strip-words {
+  position: relative;
+  overflow: hidden;                    /* the bar follows the chip's rounded corners */
+  justify-content: center;
+  min-width: 8.5rem;
+  margin-left: auto;                   /* stays on the right, even when Delete is hidden */
+  padding-bottom: 0.2rem;              /* room for the bar under the text */
+  cursor: default;                     /* it shows a number, it is not a button */
+}
+
+.strip-words[data-goal="off"] {
+  padding-bottom: 0;                   /* no goal, no bar */
+}
+
+.words-bar {
+  position: absolute;
+  left: 0.9rem;
+  right: 0.9rem;
+  bottom: 0.3rem;
+  height: 3px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--text-colour) 14%, transparent);   /* the empty part of the bar */
+}
+
+.words-bar-fill {
+  display: block;
+  width: var(--progress, 0%);          /* 0% at the first word, 100% at the goal */
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-colour);
+  transition: width 0.4s ease;
+}
+
+.strip-words[data-state="reached"] {   /* the goal is reached */
+  border-color: var(--accent-colour);
+  background-color: color-mix(in srgb, var(--accent-colour) 16%, var(--surface-background));
+}
+
+.strip-words[data-celebrate="true"] {
+  animation: goal-pop 0.6s ease;
+}
+
+@keyframes goal-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.07); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .strip-words[data-celebrate="true"] { animation: none; }
+  .words-bar-fill { transition: none; }
+}
+
+/* Focus mode: everything goes except the paper */
+:root[data-focus="on"] .topbar,
+:root[data-focus="on"] .below-paper,
+:root[data-focus="on"] .strip-message,
+:root[data-focus="on"] .prompt-bar,
+:root[data-focus="on"] .sidebar,
+:root[data-focus="on"] .aside-tab,
+:root[data-focus="on"] .backdrop {
+  display: none;
+}
+
+.focus-exit {
+  display: none;                       /* only shown in focus mode */
+  position: fixed;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 5;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--line-colour);
+  border-radius: 999px;
+  background: var(--surface-background);
+  color: var(--text-colour);
+  opacity: 0.7;                        /* quiet, so it does not pull the eye from the writing */
+  cursor: pointer;
+}
+
+.focus-exit:hover {
+  opacity: 1;
+}
+
+:root[data-focus="on"] .focus-exit {
+  display: grid;
+}
+
 /* ----------------------------------------------------------
    The writing prompt bar (same width rules as the paper)
    ---------------------------------------------------------- */
@@ -536,15 +830,6 @@ textarea {
 /* ----------------------------------------------------------
    Feature 3 part C: delete, trash and the confirmation box
    ---------------------------------------------------------- */
-.delete-button {
-  margin-left: auto;                /* push it to the far right of the top bar */
-}
-
-.delete-button:hover {
-  color: var(--error-colour);
-  border-color: var(--error-colour);
-}
-
 .list-heading {
   margin: 0;
   font-family: var(--heading-font);
@@ -869,4 +1154,56 @@ textarea {
 :root.atmosphere-fading *,
 :root.atmosphere-fading *::before {
   transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, opacity 0.3s ease;
+}
+/* ----------------------------------------------------------
+   Tabs, strips and small screens (added with the redesign)
+   ---------------------------------------------------------- */
+.list-heading,
+.trash-toggle,
+.trash-item {
+  margin-right: var(--tab-gap);        /* keep the trash view off the right edge, like the closed tabs */
+}
+
+.trash-toggle {
+  align-self: stretch;
+}
+
+@media (max-width: 899px) {
+  .greeting {
+    display: none;                     /* no room for the greeting between the tools and the palette button */
+  }
+}
+
+@media (max-width: 699px) {
+  .aside-tab {
+    width: 1.4rem;
+    height: 4rem;
+  }
+
+  /* On a phone the aside floats over a dark sheet, so the open tab is a plain rounded tab, with no shoulders */
+  .note-item.is-active,
+  .note-item.is-active:hover {
+    width: calc(100% - var(--tab-gap));
+    border-radius: 10px;
+  }
+
+  .note-item.is-active::before,
+  .note-item.is-active::after {
+    display: none;
+  }
+
+  .strip-message {
+    top: 4rem;
+  }
+
+  /* The Streak and Focus chips show only their icons, so the strip fits on one row */
+  #strip-streak span,
+  #strip-focus span {
+    display: none;
+  }
+
+  #strip-streak,
+  #strip-focus {
+    padding: 0 0.7rem;
+  }
 }

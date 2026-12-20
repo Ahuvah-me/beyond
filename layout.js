@@ -11,12 +11,18 @@ export const PAGE_SIZES = [
   { id: 'compact', name: 'Compact' }                      // centred AND shorter, like a sheet lying on a desk
 ];
 
-export const DEFAULT_LAYOUT = { page: 'centred', prompt: 'on' };   // what a first-time visitor gets (the prompt bar is shown)
+export const GOALS = [0, 100, 250, 500, 1000];            // daily word goals (0 = no goal)
+export const SPRINTS = [10, 15, 25];                      // sprint lengths in minutes
+
+export const DEFAULT_LAYOUT = { page: 'full', prompt: 'on', strip: 'on', goal: 0, sprint: 15 };   // what a first-time visitor gets
 // Fill in anything missing or unknown, so damaged saved data can never break the app
 export function normaliseLayout(saved) {
   const page = saved && PAGE_SIZES.some(function (size) { return size.id === saved.page; }) ? saved.page : DEFAULT_LAYOUT.page;
   const prompt = saved && saved.prompt === 'off' ? 'off' : 'on';   // anything other than "off" means on
-  return { page: page, prompt: prompt };
+  const strip = saved && saved.strip === 'off' ? 'off' : 'on';
+  const goal = saved && GOALS.includes(Number(saved.goal)) ? Number(saved.goal) : DEFAULT_LAYOUT.goal;          // Number() so "250" and 250 both work
+  const sprint = saved && SPRINTS.includes(Number(saved.sprint)) ? Number(saved.sprint) : DEFAULT_LAYOUT.sprint;
+  return { page: page, prompt: prompt, strip: strip, goal: goal, sprint: sprint };
 }
 
 // Read the saved layout (or the default)
@@ -33,18 +39,19 @@ export function loadLayout() {
 function applyLayout(layout) {
   document.documentElement.dataset.page = layout.page;
   document.documentElement.dataset.prompt = layout.prompt;          // the CSS hides the prompt bar when this is "off"
+  document.documentElement.dataset.strip = layout.strip;            // and the top strip
   document.dispatchEvent(new CustomEvent('beyond:layout'));         // tells other files (the picker) that the layout changed
 }
 
 // Change the layout: apply it AND remember it
 export function setLayout(layout) {
   const clean = normaliseLayout(layout);
-  applyLayout(clean);
   try {
-    localStorage.setItem(LAYOUT_KEY, JSON.stringify(clean));
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify(clean));   // save FIRST, because applyLayout announces the change and listeners read the saved value
   } catch (error) {
     // Storage can be blocked. The layout still works for this visit.
   }
+  applyLayout(clean);
   return clean;
 }
 

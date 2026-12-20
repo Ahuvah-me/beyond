@@ -31,6 +31,14 @@ let addTarget = 'page-image';                                       // which gro
 let pendingDeleteId = null;                                         // a photo waiting for its second tap
 let deleteTimer = null;                                             // forgets that tap after 3 seconds
 const MAX_PHOTOS = 12;                                              // a limit that keeps storage use sensible
+// Which part of the saved layout each layout group changes
+const LAYOUT_FIELDS = {
+  'layout-page': 'page',
+  'layout-prompt': 'prompt',
+  'layout-strip': 'strip',
+  'layout-goal': 'goal',
+  'layout-sprint': 'sprint'
+};
 
 // ---- 3. The groups of buttons in the panel ----
 // Which part of the saved choice each group changes: [layer, field]
@@ -110,6 +118,27 @@ function getGroups() {
     chips: true,
     options: [{ id: 'on', name: 'Show' }, { id: 'off', name: 'Hide' }]
   },
+    {
+    key: 'layout-strip',
+    title: 'Top strip',
+    hint: 'Streak, sprint timer and focus mode, along the top. The palette button always stays.',
+    chips: true,
+    options: [{ id: 'on', name: 'Show' }, { id: 'off', name: 'Hide' }]
+  },
+  {
+    key: 'layout-goal',
+    title: 'Daily word goal',
+    hint: 'A gentle target for each day. Off means no goal.',
+    chips: true,
+    options: [{ id: '0', name: 'Off' }, { id: '100', name: '100' }, { id: '250', name: '250' }, { id: '500', name: '500' }, { id: '1000', name: '1000' }]
+  },
+  {
+    key: 'layout-sprint',
+    title: 'Sprint length',
+    hint: 'How long one timed writing sprint lasts.',
+    chips: true,
+    options: [{ id: '10', name: '10 min' }, { id: '15', name: '15 min' }, { id: '25', name: '25 min' }]
+  },
   {
     key: 'set',
     title: 'Matched sets',
@@ -158,11 +187,8 @@ function getGroups() {
 }
 // ---- 4. Is this button the one currently chosen? ----
 function isChosen(groupKey, id) {
-  if (groupKey === 'layout-page') {
-    return layout.page === id;                                      // the page size is saved separately from the atmosphere
-  }
-  if (groupKey === 'layout-prompt') {
-    return layout.prompt === id;                                    // the prompt bar is shown ("on") or hidden ("off")
+  if (LAYOUT_FIELDS[groupKey]) {
+    return String(layout[LAYOUT_FIELDS[groupKey]]) === id;          // layout values may be numbers (goal, sprint); ids are text, so compare as text
   }
   if (groupKey === 'set') {
     return choice.surround.palette === id && choice.page.palette === id;   // both layers use this palette
@@ -440,8 +466,8 @@ function fadeColours() {
 
 // ---- 8. A button was chosen ----
 function chooseOption(groupKey, id) {
-    if (groupKey === 'layout-page' || groupKey === 'layout-prompt') {
-    const field = groupKey === 'layout-page' ? 'page' : 'prompt';   // which part of the layout this button changes
+  if (LAYOUT_FIELDS[groupKey]) {
+    const field = LAYOUT_FIELDS[groupKey];                          // which part of the layout this button changes
     layout = setLayout({ ...layout, [field]: id });                 // apply and save it (the other part stays as it was)
     refreshPressed();                                               // move the highlight to the new button
     return;                                                         // nothing else to do

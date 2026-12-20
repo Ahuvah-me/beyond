@@ -5,8 +5,9 @@ import { startAtmosphere } from './apply-atmosphere.js';
 startAtmosphere();
 import { startLayout } from './layout.js';                       // the page size (full, centred, narrow, compact)
 startLayout();                                                    // apply the saved page size as soon as the app starts
+import './today.js';                                              // counts the words written today
 import './prompt-bar.js';                                          // the writing prompt above the paper
-
+import './strip.js';                                               // the strip above the prompt
 // Load the atmosphere picker (it sets itself up when it loads)
 import './atmosphere-picker.js';                                                // runs as soon as this file loads
 
@@ -14,7 +15,8 @@ import './atmosphere-picker.js';                                                
 
 // ---- 1. Grab the elements we need, once, and give them names ----
 const app = document.getElementById('app');                       // the big container
-const toggleButton = document.getElementById('sidebar-toggle');   // the menu button
+const toggleButton = document.getElementById('sidebar-toggle');   // the collapse arrow inside the aside
+const asideTab = document.getElementById('aside-tab');           // the slim tab on the left edge (shown while the aside is closed)
 const backdrop = document.getElementById('backdrop');             // the dark sheet on phones
 
 // matchMedia asks the browser "does this CSS media query match right now?"
@@ -32,7 +34,7 @@ function setSidebarOpen(isOpen) {
 
   // Tell screen readers whether the panel is open, and what the button will do next
   toggleButton.setAttribute('aria-expanded', String(isOpen));
-  toggleButton.setAttribute('aria-label', isOpen ? 'Hide notes panel' : 'Show notes panel');
+  asideTab.setAttribute('aria-expanded', String(isOpen));
 
   // Remember the choice, but only on bigger screens.
   // On a phone the panel always starts closed so the writing is the first thing you see.
@@ -61,8 +63,13 @@ function getStartingState() {
 // ---- 4. React to the user ----
 // Clicking the menu button flips the current state
 toggleButton.addEventListener('click', function () {
-  const isClosedNow = app.classList.contains('sidebar-closed');
-  setSidebarOpen(isClosedNow);                     // closed -> open, open -> closed
+  setSidebarOpen(false);                           // the arrow inside the aside closes it...
+  asideTab.focus();                                // ...and the keyboard focus moves to the tab that will open it again
+});
+
+asideTab.addEventListener('click', function () {
+  setSidebarOpen(true);                            // the slim tab on the left edge opens it
+  toggleButton.focus();
 });
 
 // On a phone, tapping the dark sheet closes the panel
@@ -314,6 +321,7 @@ function showNote(note, isSaved) {
   bodyInput.scrollTop = 0;                             // show the top of the note
 
   updateWordCount();
+  document.dispatchEvent(new CustomEvent('beyond:note-shown'));   // today.js: the words on screen changed without typing
   renderNoteList();                                    // moves the highlight to this note's row
 }
 
