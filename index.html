@@ -49,7 +49,7 @@
           </svg>
         </button>
         <h1 class="app-name">Beyond</h1>
-        <button type="button" class="new-note" id="new-note">+ New note</button>
+        <button type="button" class="new-note" id="new-note" aria-label="New note" title="New note"><span class="new-note-plus" aria-hidden="true">+</span><span class="new-note-label">New note</span></button>
       </div>
 
       <input type="search" class="search" id="search" placeholder="Search your writing" aria-label="Search your writing" autocomplete="off">
@@ -143,25 +143,26 @@
       <section class="editor" aria-label="Writing area">
         <input id="note-title" class="note-title" type="text" placeholder="Title your thoughts" aria-label="Title" autocomplete="off">
         <textarea id="note-body" class="note-body" placeholder="Engage your mind" aria-label="Your writing"></textarea>
-        <!-- A quiet line under the writing: save status on the left of the count -->
-        <footer class="editor-footer">
-          <span id="save-status" class="save-status"></span>
-          <span id="word-count" class="word-count">0 words</span>
-        </footer>
       </section>
 
-      <!-- THE ONE BOTTOM STRIP: Delete on the left, words today (with the goal bar) on the right. -->
+      <!-- THE ONE BOTTOM STRIP: words today with the goal bar on the left; save status and Delete on the right. -->
       <div class="below-paper" id="below-paper">
-        <!-- Hidden until a SAVED note is open. -->
-        <button type="button" class="delete-button" id="delete-note" aria-label="Move this note to the trash" title="Move to trash" hidden>Delete</button>
-        <!-- The words chip IS the progress bar: it fills from your first word to your daily goal, then congratulates you. -->
-        <span class="strip-chip strip-words" id="strip-words" data-goal="off" data-state="idle" title="Words you have written today">
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
-            <path d="M4 20l4-1 11-11a2.1 2.1 0 0 0-3-3L5 16l-1 4zM14 7l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
-          </svg>
-          <span id="strip-words-text">0 words today</span>
+        <!-- Words today IS the goal bar: the count, a wide bar that fills from your first word to your goal, and the congratulation. -->
+        <div class="words-block" id="strip-words" data-goal="off" data-state="idle" title="Words you have written today">
+          <div class="words-row">
+            <span class="words-count"><strong id="words-number">0</strong> <span id="words-label">words today</span></span>
+            <span class="words-goal" id="words-goal-text"></span>
+          </div>
           <span class="words-bar" id="words-bar" role="progressbar" aria-label="Daily word goal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><span class="words-bar-fill"></span></span>
-        </span>
+        </div>
+        <div class="below-meta">
+          <span class="below-status">
+            <span id="save-status" class="save-status"></span>
+            <span id="word-count" class="word-count">0 words</span>
+          </span>
+          <!-- Hidden until a SAVED note is open. -->
+          <button type="button" class="delete-button" id="delete-note" aria-label="Move this note to the trash" title="Move to trash" hidden>Delete</button>
+        </div>
         <!-- Screen readers hear this only when the goal is reached, not on every keystroke. -->
         <span class="visually-hidden" id="goal-live" role="status" aria-live="polite"></span>
       </div>

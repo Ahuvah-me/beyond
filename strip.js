@@ -1,11 +1,13 @@
-// strip.js - the top strip (streak, sprint timer, focus mode) and the words-today chip in the bottom strip.
+// strip.js - the top strip (streak, sprint timer, focus mode) and the words-today block in the bottom strip.
 // The words chip IS the daily-goal progress bar: it fills from your first word to your goal, then congratulates you.
 
 import { getTodayWords } from './today.js';
 import { loadLayout } from './layout.js';
 
 const wordsChip = document.getElementById('strip-words');
-const wordsText = document.getElementById('strip-words-text');
+const wordsNumber = document.getElementById('words-number');       // the bold number
+const wordsLabel = document.getElementById('words-label');         // "words today"
+const goalText = document.getElementById('words-goal-text');       // "Goal: 250" or the congratulation
 const wordsBar = document.getElementById('words-bar');             // the thin bar inside the chip
 const goalLive = document.getElementById('goal-live');             // a hidden line that screen readers hear when the goal is reached
 const sprintChip = document.getElementById('strip-sprint');
@@ -49,6 +51,8 @@ function startCelebration() {
 function drawWords() {
   const words = getTodayWords();
   const goal = loadLayout().goal;                                   // 0 means no goal
+  wordsNumber.textContent = words.toLocaleString();
+  wordsLabel.textContent = words === 1 ? 'word today' : 'words today';
 
   if (goal > 0) {
     const reached = words >= goal;
@@ -61,8 +65,11 @@ function drawWords() {
       clearTimeout(celebrateTimer);
       wordsChip.dataset.celebrate = 'false';
     }
-    const count = words.toLocaleString() + ' / ' + goal.toLocaleString();
-    wordsText.textContent = reached ? (celebrating ? 'Goal reached! Well done.' : count + ' \u00b7 Goal reached') : count;
+    if (reached) {
+      goalText.textContent = celebrating ? 'Goal reached! Well done. \u{1F389}' : 'Daily goal reached \u{1F389}';
+    } else {
+      goalText.textContent = 'Goal: ' + goal.toLocaleString();
+    }
     wordsChip.dataset.goal = 'on';
     wordsChip.dataset.state = reached ? 'reached' : (words > 0 ? 'progress' : 'idle');
     wordsChip.title = words.toLocaleString() + ' of ' + goal.toLocaleString() + ' words today';
@@ -74,7 +81,7 @@ function drawWords() {
     celebrating = false;
     clearTimeout(celebrateTimer);
     wordsChip.dataset.celebrate = 'false';
-    wordsText.textContent = words.toLocaleString() + (words === 1 ? ' word today' : ' words today');
+    goalText.textContent = '';
     wordsChip.dataset.goal = 'off';
     wordsChip.dataset.state = 'idle';
     wordsChip.title = 'Words you have written today';

@@ -171,10 +171,6 @@ textarea {
   color: var(--text-colour);
 }
 
-.app.sidebar-closed .aside-tab {
-  display: grid;
-}
-
 .new-note {
   flex: none;
   border: none;
@@ -606,58 +602,52 @@ textarea {
 .below-paper {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 0.75rem;
   width: 100%;
   max-width: var(--paper-max-width);
   margin: 0 auto;
 }
 
-.below-paper .strip-chip,
-.delete-button {
-  height: 2.25rem;
-}
-
-.delete-button {
-  display: inline-flex;
-  align-items: center;
-  padding: 0 0.95rem;
-  border: 1px solid color-mix(in srgb, var(--error-colour) 55%, var(--line-colour));
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--surface-background) 88%, transparent);
-  color: var(--error-colour);
-  font: inherit;
+/* Words today, with the daily-goal bar inside it */
+.words-block {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.45rem 0.85rem 0.55rem;
+  border: 1px solid var(--line-colour);
+  border-radius: var(--corner-roundness);
+  background: color-mix(in srgb, var(--surface-background) 88%, transparent);   /* see-through, so words stay readable over a picture */
+  color: var(--text-colour);
   font-size: 0.85rem;
-  cursor: pointer;
 }
 
-.delete-button:hover {
-  background: var(--error-colour);
-  border-color: var(--error-colour);
-  color: var(--error-text-colour);
+.words-block[data-goal="off"] {
+  flex: 0 0 auto;                      /* no goal, no bar: a small block with just the count */
 }
 
-/* The words chip is also the daily-goal bar */
-.strip-words {
-  position: relative;
-  overflow: hidden;                    /* the bar follows the chip's rounded corners */
-  justify-content: center;
-  min-width: 8.5rem;
-  margin-left: auto;                   /* stays on the right, even when Delete is hidden */
-  padding-bottom: 0.2rem;              /* room for the bar under the text */
-  cursor: default;                     /* it shows a number, it is not a button */
+.words-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
 }
 
-.strip-words[data-goal="off"] {
-  padding-bottom: 0;                   /* no goal, no bar */
+.words-count strong {
+  font-variant-numeric: tabular-nums;  /* digits all the same width, so the number does not jitter */
+}
+
+.words-goal {
+  color: var(--soft-text-colour);
+  text-align: right;
+  white-space: nowrap;
 }
 
 .words-bar {
-  position: absolute;
-  left: 0.9rem;
-  right: 0.9rem;
-  bottom: 0.3rem;
-  height: 3px;
+  display: block;
+  height: 8px;
   border-radius: 999px;
   overflow: hidden;
   background: color-mix(in srgb, var(--text-colour) 14%, transparent);   /* the empty part of the bar */
@@ -672,24 +662,76 @@ textarea {
   transition: width 0.4s ease;
 }
 
-.strip-words[data-state="reached"] {   /* the goal is reached */
+.words-block[data-state="reached"] {   /* the goal is reached */
   border-color: var(--accent-colour);
-  background-color: color-mix(in srgb, var(--accent-colour) 16%, var(--surface-background));
 }
 
-.strip-words[data-celebrate="true"] {
+.words-block[data-state="reached"] .words-goal {
+  color: var(--text-colour);
+  font-weight: 600;
+}
+
+.words-block[data-celebrate="true"] {
   animation: goal-pop 0.6s ease;
 }
 
 @keyframes goal-pop {
   0% { transform: scale(1); }
-  40% { transform: scale(1.07); }
+  40% { transform: scale(1.02); }
   100% { transform: scale(1); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .strip-words[data-celebrate="true"] { animation: none; }
+  .words-block[data-celebrate="true"] { animation: none; }
   .words-bar-fill { transition: none; }
+}
+
+/* Save status and Delete, on the right */
+.below-meta {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-left: auto;
+}
+
+.below-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-background) 88%, transparent);
+  color: var(--soft-text-colour);
+  font-size: 0.85rem;
+}
+
+.below-status .save-status:empty {
+  display: none;
+}
+
+.below-status .save-status.is-error {
+  color: var(--error-colour);
+}
+
+.delete-button {
+  display: inline-flex;
+  align-items: center;
+  height: 2.25rem;
+  padding: 0 0.95rem;
+  border: 1px solid color-mix(in srgb, var(--error-colour) 55%, var(--line-colour));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-background) 88%, transparent);
+  color: var(--error-colour);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.delete-button:hover {
+  background: var(--error-colour);
+  border-color: var(--error-colour);
+  color: var(--error-text-colour);
 }
 
 /* Focus mode: everything goes except the paper */
@@ -1205,5 +1247,123 @@ textarea {
   #strip-streak,
   #strip-focus {
     padding: 0 0.7rem;
+  }
+}
+
+/* ----------------------------------------------------------
+   The aside as a slim rail, like Chrome's collapsed vertical tabs.
+   On a laptop the aside withdraws into a narrow strip of one-letter tabs and expands again.
+   On a phone it hides completely, and the slim tab on the left edge opens it.
+   ---------------------------------------------------------- */
+.new-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.note-item-initial {
+  display: none;                       /* only the slim rail shows it */
+}
+
+.editor {
+  padding-bottom: 1.25rem;             /* the quiet footer moved to the bottom strip, so less space is needed under the writing */
+}
+
+@media (min-width: 700px) {
+  .app.animated .sidebar {
+    transition: width var(--slide-speed) ease;
+  }
+
+  .app.sidebar-closed .sidebar,
+  .app.animated.sidebar-closed .sidebar {
+    --tab-gap: 0.5rem;
+    --flare: 0.5rem;
+    width: 3.5rem;                     /* the slim rail */
+    padding-left: 0.5rem;              /* tabs are 2.5rem wide: 0.5rem + 2.5rem + 0.5rem = the rail */
+    margin-left: 0;                    /* it no longer slides off the screen */
+    visibility: visible;
+    transition: width var(--slide-speed) ease;
+  }
+
+  .app.sidebar-closed .sidebar-top {
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .app.sidebar-closed .app-name,
+  .app.sidebar-closed .search,
+  .app.sidebar-closed .list-heading,
+  .app.sidebar-closed .list-empty,
+  .app.sidebar-closed .new-note-label,
+  .app.sidebar-closed .note-item-title,
+  .app.sidebar-closed .note-item-meta,
+  .app.sidebar-closed .note-item-preview {
+    display: none;
+  }
+
+  .app.sidebar-closed .aside-collapse svg {
+    transform: rotate(180deg);         /* the arrow now points right: "open" */
+  }
+
+  .app.sidebar-closed .new-note {
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    font-size: 1.3rem;
+    line-height: 1;
+  }
+
+  .app.sidebar-closed .note-item {
+    align-items: center;
+    justify-content: center;
+    height: 2.5rem;
+    padding: 0;
+  }
+
+  .app.sidebar-closed .note-item-initial {
+    display: block;
+    font-size: 1rem;
+    font-weight: bold;
+  }
+
+  /* The trash button becomes a small bin icon */
+  .app.sidebar-closed .trash-toggle {
+    position: relative;
+    align-self: flex-start;
+    width: 2.5rem;
+    height: 2.5rem;
+    margin-right: 0;
+    padding: 0;
+    font-size: 0;
+  }
+
+  .app.sidebar-closed .trash-toggle::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 1.15rem;
+    height: 1.15rem;
+    background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 7h16M9 7V4h6v3M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M10 11v6M14 11v6' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 7h16M9 7V4h6v3M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M10 11v6M14 11v6' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+}
+
+@media (max-width: 699px) {
+  .app.sidebar-closed .aside-tab {
+    display: grid;                     /* on a phone the edge tab is the way back in */
+  }
+
+  #word-count {
+    display: none;                     /* the note's word count is in the notes list; the bottom strip stays short */
+  }
+}
+
+@media (min-width: 700px) {
+  .editor {
+    padding-bottom: 1.5rem;
   }
 }

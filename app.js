@@ -34,6 +34,8 @@ function setSidebarOpen(isOpen) {
 
   // Tell screen readers whether the panel is open, and what the button will do next
   toggleButton.setAttribute('aria-expanded', String(isOpen));
+  toggleButton.setAttribute('aria-label', isOpen ? 'Hide notes panel' : 'Show notes panel');
+  toggleButton.title = isOpen ? 'Hide notes' : 'Show notes';
   asideTab.setAttribute('aria-expanded', String(isOpen));
 
   // Remember the choice, but only on bigger screens.
@@ -62,9 +64,17 @@ function getStartingState() {
 
 // ---- 4. React to the user ----
 // Clicking the menu button flips the current state
+// The arrow at the top of the aside. On a laptop the aside withdraws into a slim rail (and the same arrow opens it again).
+// On a phone it hides completely, and the slim tab on the left edge brings it back.
 toggleButton.addEventListener('click', function () {
-  setSidebarOpen(false);                           // the arrow inside the aside closes it...
-  asideTab.focus();                                // ...and the keyboard focus moves to the tab that will open it again
+  const willOpen = app.classList.contains('sidebar-closed');
+  if (!willOpen && viewMode === 'trash') {
+    setView('notes');                              // the slim rail cannot show the trash, so go back to the notes first
+  }
+  setSidebarOpen(willOpen);
+  if (!willOpen && phoneQuery.matches) {
+    asideTab.focus();                              // on a phone the arrow is gone now, so the focus moves to the edge tab
+  }
 });
 
 asideTab.addEventListener('click', function () {
@@ -265,6 +275,13 @@ async function renderNoteList() {
       button.type = 'button';
       button.className = 'note-item';
       button.dataset.noteId = note.id;                 // remember which note this row belongs to (used in Part B)
+      button.title = note.title.trim() || 'Untitled';  // the tooltip, useful when the aside is a slim rail
+
+      // A one-letter label that only the slim rail shows
+      const initial = document.createElement('span');
+      initial.className = 'note-item-initial';
+      initial.setAttribute('aria-hidden', 'true');
+      initial.textContent = Array.from(note.title.trim() || 'Untitled')[0].toUpperCase();
 
       // Mark the row of the note that is open right now
       if (currentNote && note.id === currentNote.id) {
@@ -281,6 +298,7 @@ async function renderNoteList() {
       meta.className = 'note-item-meta';
       meta.textContent = words.toLocaleString() + (words === 1 ? ' word' : ' words') + ' · ' + formatEditedDate(note.updatedAt);
 
+      button.appendChild(initial);
       button.appendChild(title);
       button.appendChild(meta);
 
@@ -449,6 +467,9 @@ async function updateTrashButton() {
 // Switch the aside between 'notes' and 'trash'
 function setView(mode) {
   viewMode = mode;
+  if (mode === 'trash') {
+    setSidebarOpen(true);                              // the trash needs the full panel, not the slim rail
+  }
   listHeading.hidden = mode !== 'trash';               // the "Trash" heading shows only in the trash view
   renderNoteList();                                    // draws the list that matches viewMode
   updateTrashButton();
