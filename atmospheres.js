@@ -57,6 +57,60 @@ export const PALETTES = [
     name: 'Lamplight',
     surround: { page: '#1b1510', sidebar: '#231b14', surface: '#2a2118', active: '#3d2e1e', text: '#f1e6d3', soft: '#b8a88f', line: '#40342a', accent: '#e0a458', accentText: '#1f1405', error: '#ff9a8f', errorText: '#1a0b0a' },
     paper: { background: '#2a2118', text: '#f1e6d3', soft: '#b8a88f', line: '#40342a', accent: '#e0a458', error: '#ff9a8f' }
+  },
+    {
+    id: 'black',
+    name: 'Black',
+    surround: { page: '#000000', sidebar: '#0b0b0b', surface: '#141414', active: '#242424', text: '#f2f2f2', soft: '#a6a6a6', line: '#2e2e2e', accent: '#e6e6e6', accentText: '#0a0a0a', error: '#ff8a80', errorText: '#1a0b0a' },
+    paper: { background: '#101010', text: '#f2f2f2', soft: '#a6a6a6', line: '#2e2e2e', accent: '#e6e6e6', error: '#ff8a80' }
+  },
+  {
+    id: 'graphite',
+    name: 'Graphite',
+    surround: { page: '#1e2023', sidebar: '#25282c', surface: '#2b2f34', active: '#3a3f46', text: '#e9ebee', soft: '#b1b7bf', line: '#3c4148', accent: '#9fb8d6', accentText: '#0f1722', error: '#ff8a80', errorText: '#1a0b0a' },
+    paper: { background: '#2b2f34', text: '#e9ebee', soft: '#b1b7bf', line: '#3c4148', accent: '#9fb8d6', error: '#ff8a80' }
+  },
+  {
+    id: 'deep-ocean',
+    name: 'Deep Ocean',
+    surround: { page: '#0b1a2b', sidebar: '#102236', surface: '#14293f', active: '#1f3b57', text: '#e4eef8', soft: '#9db4cb', line: '#233f5c', accent: '#5cc8d7', accentText: '#04222a', error: '#ff8f85', errorText: '#1a0b0a' },
+    paper: { background: '#14293f', text: '#e4eef8', soft: '#9db4cb', line: '#233f5c', accent: '#5cc8d7', error: '#ff8f85' }
+  },
+  {
+    id: 'forest-night',
+    name: 'Forest Night',
+    surround: { page: '#0f1a14', sidebar: '#14231b', surface: '#193024', active: '#254634', text: '#e5f0e8', soft: '#9db8a6', line: '#28402f', accent: '#8fd19e', accentText: '#08200f', error: '#ff9a8f', errorText: '#1a0b0a' },
+    paper: { background: '#193024', text: '#e5f0e8', soft: '#9db8a6', line: '#28402f', accent: '#8fd19e', error: '#ff9a8f' }
+  },
+  {
+    id: 'plum-evening',
+    name: 'Plum Evening',
+    surround: { page: '#1a1220', sidebar: '#21172a', surface: '#291c34', active: '#3d2a4d', text: '#f0e8f5', soft: '#b8a6c4', line: '#3d2b4d', accent: '#d9a6f0', accentText: '#240d33', error: '#ff9a9a', errorText: '#1a0b0a' },
+    paper: { background: '#291c34', text: '#f0e8f5', soft: '#b8a6c4', line: '#3d2b4d', accent: '#d9a6f0', error: '#ff9a9a' }
+  },
+  {
+    id: 'rose-petal',
+    name: 'Rose Petal',
+    surround: { page: '#f8e8ea', sidebar: '#f1d9dd', surface: '#fdf4f5', active: '#e9c6cd', text: '#33191f', soft: '#68454d', line: '#e3c3c9', accent: '#a8324f', accentText: '#ffffff', error: '#a8211a', errorText: '#ffffff' },
+    paper: { background: '#fdf4f5', text: '#33191f', soft: '#68454d', line: '#e3c3c9', accent: '#a8324f', error: '#a8211a' }
+  },
+  {
+    id: 'lavender-mist',
+    name: 'Lavender Mist',
+    surround: { page: '#ece8f6', sidebar: '#e1dbf0', surface: '#f8f6fd', active: '#cfc6e6', text: '#241d38', soft: '#4f4668', line: '#d2cae6', accent: '#5b3fa8', accentText: '#ffffff', error: '#a8211a', errorText: '#ffffff' },
+    paper: { background: '#f8f6fd', text: '#241d38', soft: '#4f4668', line: '#d2cae6', accent: '#5b3fa8', error: '#a8211a' }
+  },
+  {
+    id: 'honey-light',
+    name: 'Honey Light',
+    surround: { page: '#f7edc9', sidebar: '#efe2b3', surface: '#fcf6de', active: '#e6d391', text: '#33290c', soft: '#645217', line: '#e2d49d', accent: '#8a5d00', accentText: '#ffffff', error: '#a8211a', errorText: '#ffffff' },
+    paper: { background: '#fcf6de', text: '#33290c', soft: '#645217', line: '#e2d49d', accent: '#8a5d00', error: '#a8211a' }
+  },
+  {
+    id: 'sea-mint',
+    name: 'Sea Mint',
+    surround: { page: '#dff0ec', sidebar: '#d0e6e0', surface: '#f4fbf9', active: '#b8d9d1', text: '#12302b', soft: '#3d5f58', line: '#bcd8d1', accent: '#1f7a6b', accentText: '#ffffff', error: '#a8211a', errorText: '#ffffff' },
+    paper: { background: '#f4fbf9', text: '#12302b', soft: '#3d5f58', line: '#bcd8d1', accent: '#1f7a6b', error: '#a8211a' }
   }
 ];
 // ---- 2. The images ----
