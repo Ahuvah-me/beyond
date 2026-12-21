@@ -1,12 +1,12 @@
 // today.js - counts the words written today. Nothing is sent anywhere; the count is kept in this browser.
 // "Written" means words ADDED while typing or pasting. Opening a note does not count, and deleting never subtracts.
-
+import './editor.js';                                          // make sure the writing box answers like a text box before we read it
 const TODAY_KEY = 'beyond-today';                                   // the name under which today's count is saved
 const MAX_JUMP = 2000;                                              // ignore a single change bigger than this (a safety net against mistakes)
 const bodyInput = document.getElementById('note-body');             // the writing box
 
 // The same rule as the word count under the paper: split on whitespace
-function countWords(text) {
+export function countWords(text) {
   const trimmed = text.trim();
   return trimmed === '' ? 0 : trimmed.split(/\s+/).length;
 }
@@ -46,8 +46,8 @@ export function getTodayWords() {
 }
 
 // Call this whenever the writing box changes WITHOUT the person typing (a note opens, a prompt is inserted)
-export function markBaseline() {
-  baseline = countWords(bodyInput.value);
+export function markBaseline(extraWords) {
+  baseline = countWords(bodyInput.value) + (extraWords || 0);   // extraWords: words about to be inserted that are not yours
 }
 
 // Every real edit: add the new words to today's total

@@ -142,8 +142,7 @@
 
       <section class="editor" aria-label="Writing area">
         <input id="note-title" class="note-title" type="text" placeholder="Title your thoughts" aria-label="Title" autocomplete="off">
-        <textarea id="note-body" class="note-body" placeholder="Engage your mind" aria-label="Your writing"></textarea>
-      </section>
+      <div id="note-body" class="note-body" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Your writing" data-placeholder="Engage your mind" data-empty="true" spellcheck="true"></div>
 
       <!-- THE ONE BOTTOM STRIP: words today with the goal bar on the left; save status and Delete on the right. -->
       <div class="below-paper" id="below-paper">

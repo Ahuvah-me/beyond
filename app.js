@@ -1,3 +1,5 @@
+import './editor.js';                                           // the rich-text writing box (must load first)
+import './format-bar.js';                                       // the floating bold/italic/heading bar
 // Bring in the storage functions from storage.js
 import { createNote, saveNote, getNote, listNotes, getLatestNote, requestPersistentStorage, trashNote, restoreNote, purgeNote, listTrash } from './storage.js';
 // Bring in the atmosphere tools, and apply the saved atmosphere straight away
@@ -162,7 +164,9 @@ async function saveNow() {
 
   // Copy what is on the screen into the note object
   currentNote.title = titleInput.value;
-  currentNote.body = bodyInput.value;
+  currentNote.body = bodyInput.value;                  // plain text (search, word count, backup)
+  currentNote.html = bodyInput.html;                   // the formatted copy
+  currentNote.format = 'html';
   currentNote.updatedAt = Date.now();
 
   try {
@@ -334,8 +338,7 @@ function showNote(note, isSaved) {
   updateDeleteButton();                                // the Delete button shows only for saved notes
 
   titleInput.value = note.title;
-  bodyInput.value = note.body;
-  bodyInput.setSelectionRange(0, 0);                   // cursor at the start of the text
+  bodyInput.setContent(note);                          // shows the formatted copy (or the plain text of an older note)
   bodyInput.scrollTop = 0;                             // show the top of the note
 
   updateWordCount();

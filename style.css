@@ -1375,3 +1375,68 @@ textarea {
 .main {
   padding-bottom: 0.375rem;
 }
+
+/* ===== Rich-text writing box and the floating format bar ===== */
+.note-body {
+  position: relative;
+  overflow-y: auto;
+  white-space: pre-wrap;                 /* keep the spaces and line breaks the writer typed */
+  overflow-wrap: break-word;
+}
+
+/* The hint "Engage your mind" (a div has no placeholder, so we draw it) */
+.note-body[data-empty="true"]::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--paper-soft-colour);
+  pointer-events: none;
+}
+
+/* Headings keep a line height that is a whole number of ruled lines, so the writing stays on the lines */
+.note-body h1 { font-size: 1.75rem; line-height: calc(var(--writing-line) * 2); margin: 0; font-family: var(--heading-font); font-weight: 700; }
+.note-body h2 { font-size: 1.35rem; line-height: var(--writing-line); margin: 0; font-family: var(--heading-font); font-weight: 700; }
+.note-body blockquote {
+  margin: 0;
+  padding-left: 1rem;
+  border-left: 3px solid var(--paper-accent-colour);
+  font-style: italic;
+}
+.note-body ul,
+.note-body ol { margin: 0; padding-left: 1.75rem; }
+
+.format-bar {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.25rem;
+  max-width: calc(100vw - 16px);
+  background: var(--surface-background);
+  color: var(--text-colour);
+  border: 1px solid var(--line-colour);
+  border-radius: 0.6rem;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+.format-button {
+  min-width: 2.1rem;
+  height: 2.1rem;
+  padding: 0 0.4rem;
+  border: none;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.format-button:hover { background: var(--active-background); }
+.format-button:focus-visible { outline: 2px solid var(--accent-colour); outline-offset: 1px; }
+.format-button[aria-pressed="true"] { background: var(--accent-colour); color: var(--accent-text-colour); }
+.format-sep { width: 1px; height: 1.2rem; margin: 0 0.15rem; background: var(--line-colour); }
+@media (pointer: coarse) {
+  .format-bar { gap: 0.1rem; }
+  .format-button { min-width: 2rem; height: 2.35rem; padding: 0 0.25rem; }
+}
