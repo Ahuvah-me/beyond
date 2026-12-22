@@ -168,9 +168,27 @@ Object.defineProperty(editor, 'value', {
   configurable: true
 });
 Object.defineProperty(editor, 'html', { get: getHtml, configurable: true });   // bodyInput.html -> the cleaned HTML
+// A box that is locked cannot take the cursor. app.js locks the box while it switches notes and asks for focus in the middle of
+// that. So a focus request made while locked is remembered, and granted the moment the box unlocks.
+let pendingFocus = false;
+const nativeFocus = editor.focus.bind(editor);
+editor.focus = function (options) {
+  if (editor.contentEditable !== 'true') {
+    pendingFocus = true;                                           // locked: ask again when it unlocks
+    return;
+  }
+  pendingFocus = false;
+  nativeFocus(options);
+};
 Object.defineProperty(editor, 'readOnly', {                        // bodyInput.readOnly = true  -> typing is blocked
   get: function () { return editor.contentEditable !== 'true'; },
-  set: function (locked) { editor.contentEditable = locked ? 'false' : 'true'; },
+  set: function (locked) {
+    editor.contentEditable = locked ? 'false' : 'true';
+    if (!locked && pendingFocus) {
+      pendingFocus = false;
+      nativeFocus();                                               // the cursor lands in the box now
+    }
+  },
   configurable: true
 });
 editor.setContent = setContent;                                    // bodyInput.setContent(note)

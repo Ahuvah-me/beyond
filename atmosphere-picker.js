@@ -6,6 +6,7 @@ import { PALETTES, SURROUND_IMAGES, PAPER_IMAGES, resolveAtmosphere } from './at
 import { loadChoice, setAtmosphere, registerPhoto, getPhotoUrl, forgetPhoto, getCurrentResult } from './apply-atmosphere.js';   // the photo helpers are new
 import { listImages, saveImage, deleteImage } from './storage.js';   // the database functions for photos
 import { shrinkImage } from './photos.js';                           // makes a photo smaller
+import { buildBackupSection } from './backup.js';                   // the Backup section at the bottom of the panel
 import { PAGE_SIZES, loadLayout, setLayout } from './layout.js';   // the page size choice
 
 // ---- 1. Grab the elements we need, once ----
@@ -276,7 +277,8 @@ function buildPanel() {
     panelBody.append(section);
   });
     buildPhotoList();                                                 // "Your photos", with delete buttons
-  panelBody.scrollTop = scrollPosition;                             // put the scroll position back
+  panelBody.append(buildBackupSection());                           // save and restore a backup file
+    panelBody.scrollTop = scrollPosition;                             // put the scroll position back
 }
 // The list of the person's photos, each with a Delete button that needs two taps
 function buildPhotoList() {

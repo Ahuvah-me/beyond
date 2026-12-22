@@ -1440,3 +1440,39 @@ textarea {
   .format-bar { gap: 0.1rem; }
   .format-button { min-width: 2rem; height: 2.35rem; padding: 0 0.25rem; }
 }
+
+/* ===== Search: highlighted matches ===== */
+.search-hit {
+  background: color-mix(in srgb, var(--accent-colour) 28%, transparent);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 1px;
+}
+.note-item.is-active .search-hit { background: color-mix(in srgb, var(--accent-colour) 38%, transparent); }
+/* The matches inside the open note (drawn by the browser; older browsers just skip it) */
+::highlight(search-match) {
+  background-color: color-mix(in srgb, var(--accent-colour) 30%, transparent);
+  color: inherit;
+}
+
+/* ===== Backup section in the panel ===== */
+.backup-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+.backup-button {
+  flex: 1 1 9rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line-colour);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-colour);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+.backup-button:hover:not(:disabled) { background: var(--active-background); }
+.backup-button:focus-visible { outline: 2px solid var(--accent-colour); outline-offset: 2px; }
+.backup-primary { background: var(--accent-colour); color: var(--accent-text-colour); border-color: var(--accent-colour); }
+.backup-button:disabled { opacity: 0.55; cursor: default; }
+.backup-confirm { margin-top: 0.5rem; padding: 0.75rem; border: 1px solid var(--line-colour); border-radius: 0.75rem; }
+.backup-summary { margin: 0 0 0.5rem; font-weight: 600; }
+.backup-check { display: block; margin: 0.5rem 0; font-size: 0.9rem; }
+.backup-message { margin-top: 0.6rem; }

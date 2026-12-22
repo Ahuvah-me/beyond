@@ -1,5 +1,7 @@
 import './editor.js';                                           // the rich-text writing box (must load first)
 import './format-bar.js';                                       // the floating bold/italic/heading bar
+import './autoclose.js';                                        // closes brackets and quotes as you type
+import { parseQuery, noteMatches, findRanges, makeSnippet, appendHighlighted, showMatchesIn, clearMatchHighlight } from './search.js';   // searching
 // Bring in the storage functions from storage.js
 import { createNote, saveNote, getNote, listNotes, getLatestNote, requestPersistentStorage, trashNote, restoreNote, purgeNote, listTrash } from './storage.js';
 // Bring in the atmosphere tools, and apply the saved atmosphere straight away
@@ -244,6 +246,20 @@ async function startUp() {
 const noteListElement = document.getElementById('note-list');
 const listEmptyElement = document.getElementById('list-empty');
 
+// ---- Search: the words typed in the search box (empty list = not searching) ----
+const searchInput = document.getElementById('search');
+const goalLive = document.getElementById('goal-live');             // a hidden line that screen readers read out
+let searchTerms = [];
+let searchTimer = null;
+
+// Say how many notes matched (screen readers only)
+function announceResults(count) {
+  if (searchTerms.length === 0) {
+    return;
+  }
+  goalLive.textContent = count === 1 ? '1 note found' : count + ' notes found';
+}
+
 // Turn a timestamp (a number) into text like "21 Nov, 09:18", or "21 Nov 2025" for an older year
 function formatEditedDate(timestamp) {
   const date = new Date(timestamp);
@@ -267,8 +283,12 @@ async function renderNoteList() {
       return;
     }
 
-    listEmptyElement.textContent = 'Nothing here yet. Start writing.';
-    const notes = await listNotes();                   // newest edit first, trash left out
+    const allNotes = await listNotes();                // newest edit first, trash left out
+    const notes = allNotes.filter(function (note) { return noteMatches(note, searchTerms); });   // while searching, only the matches
+    listEmptyElement.textContent = searchTerms.length > 0 && allNotes.length > 0
+      ? 'No notes match what you typed.'
+      : 'Nothing here yet. Start writing.';
+    announceResults(notes.length);
 
     noteListElement.textContent = '';                  // empty the list before rebuilding it
     listEmptyElement.hidden = notes.length > 0;        // show "Nothing here yet" only when there are no notes
@@ -295,7 +315,8 @@ async function renderNoteList() {
 
       const title = document.createElement('span');
       title.className = 'note-item-title';
-      title.textContent = note.title.trim() || 'Untitled';   // textContent: shows the text as plain text, never as code
+      const titleText = note.title.trim() || 'Untitled';
+      appendHighlighted(title, titleText, note.title.trim() ? findRanges(titleText, searchTerms) : []);   // text nodes + <mark>, never as code
 
       const words = countWords(note.body);
       const meta = document.createElement('span');
@@ -307,11 +328,12 @@ async function renderNoteList() {
       button.appendChild(meta);
 
       // A short preview: squash all whitespace to single spaces, then keep the first 80 characters
-      const previewText = note.body.replace(/\s+/g, ' ').trim().slice(0, 80);
-      if (previewText !== '') {
+      // While searching, the preview is a snippet around the first match, with the matching words highlighted
+      const snippet = makeSnippet(note.body, searchTerms, 80);
+      if (snippet.text !== '') {
         const preview = document.createElement('span');
         preview.className = 'note-item-preview';
-        preview.textContent = previewText;
+        appendHighlighted(preview, snippet.text, snippet.ranges);
         button.appendChild(preview);
       }
 
@@ -385,7 +407,8 @@ async function switchNotes(doSwitch) {
 // Open a saved note
 async function openNote(noteId) {
   if (currentNote && noteId === currentNote.id) {
-    closeAsideOnPhone();                               // already open: just get out of the way
+    showSearchMatch();                                 // already open: still jump to the match
+    closeAsideOnPhone();                               // and get out of the way                               // already open: just get out of the way
     return;
   }
 
@@ -397,6 +420,7 @@ async function openNote(noteId) {
     }
     showNote(note);
     showNote(note, true);
+    showSearchMatch();                                 // searching? put the cursor at the first match
     setStatus('Saved', false);
     closeAsideOnPhone();
     if (!phoneQuery.matches) {
@@ -480,10 +504,12 @@ function setView(mode) {
 
 // Draw the trash list. Each row has Restore and Delete forever buttons.
 async function renderTrashList() {
-  const notes = await listTrash();
+  const allTrash = await listTrash();
+  const notes = allTrash.filter(function (note) { return noteMatches(note, searchTerms); });   // search works in the trash too
 
   noteListElement.textContent = '';
-  listEmptyElement.textContent = 'The trash is empty.';
+  listEmptyElement.textContent = searchTerms.length > 0 && allTrash.length > 0 ? 'No deleted notes match what you typed.' : 'The trash is empty.';
+  announceResults(notes.length);
   listEmptyElement.hidden = notes.length > 0;
 
   for (const note of notes) {
@@ -493,7 +519,8 @@ async function renderTrashList() {
 
     const title = document.createElement('span');
     title.className = 'note-item-title';
-    title.textContent = note.title.trim() || 'Untitled';
+    const trashTitle = note.title.trim() || 'Untitled';
+    appendHighlighted(title, trashTitle, note.title.trim() ? findRanges(trashTitle, searchTerms) : []);
 
     const meta = document.createElement('span');
     meta.className = 'note-item-meta';
@@ -618,6 +645,43 @@ deleteButton.addEventListener('click', moveCurrentNoteToTrash);
 trashToggle.addEventListener('click', function () {
   setView(viewMode === 'trash' ? 'notes' : 'trash');
 });
+
+// =====================================================================
+// FEATURE 6: search
+// =====================================================================
+
+// In the open note: highlight the matches and bring the first one into view
+function showSearchMatch() {
+  if (searchTerms.length === 0) {
+    return;
+  }
+  showMatchesIn(bodyInput, searchTerms);
+}
+
+// Typing in the search box: wait a moment after the last key, then narrow the list
+searchInput.addEventListener('input', function () {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(function () {
+    searchTerms = parseQuery(searchInput.value);
+    if (searchTerms.length === 0) {
+      clearMatchHighlight();                           // the box was emptied: the highlights go too
+    }
+    renderNoteList();
+  }, 150);
+});
+
+// Escape inside the search box clears it (and does not also close the aside)
+searchInput.addEventListener('keydown', function (event) {
+  if (event.key === 'Escape' && searchInput.value !== '') {
+    event.stopPropagation();
+    searchInput.value = '';
+    searchInput.dispatchEvent(new Event('input'));
+  }
+});
+
+// Typing in the note ends the highlighting (it would be wrong once the words change)
+bodyInput.addEventListener('input', clearMatchHighlight);
+
 // =====================================================================
 // SWIPE TO CLOSE: on a phone, drag the open aside to the left to close it
 // =====================================================================

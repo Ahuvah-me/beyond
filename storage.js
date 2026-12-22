@@ -278,3 +278,74 @@ export async function listImages() {
 export function deleteImage(id) {
   return withImageStore('readwrite', function (store) { return store.delete(id); });
 }
+
+// ---- 15. Backup and restore (used by backup.js) ----
+// Every note record, including the ones in the trash and the small "erased" markers.
+export async function listAllNotes() {
+  const database = await openDatabase();
+
+  return new Promise(function (resolve, reject) {
+    const transaction = database.transaction(STORE_NAME, 'readonly');
+    const request = transaction.objectStore(STORE_NAME).getAll();
+    transaction.oncomplete = function () { resolve(request.result); };
+    transaction.onerror = function () { reject(transaction.error); };
+  });
+}
+
+// Merge notes from a backup into the database, in ONE transaction (all or nothing).
+// Rule: a note that is not here yet is added; a note that is here is replaced only when the backup's copy was edited LATER.
+// Nothing here is ever deleted. Gives back { added, updated, kept }.
+export async function mergeNotes(incoming) {
+  const database = await openDatabase();
+
+  return new Promise(function (resolve, reject) {
+    const transaction = database.transaction(STORE_NAME, 'readwrite');
+    const store = transaction.objectStore(STORE_NAME);
+    const result = { added: 0, updated: 0, kept: 0 };
+
+    incoming.forEach(function (note) {
+      const request = store.get(note.id);
+      request.onsuccess = function () {
+        const existing = request.result;
+        if (!existing) {
+          store.put(note);
+          result.added += 1;
+        } else if (note.updatedAt > existing.updatedAt) {
+          store.put(note);
+          result.updated += 1;
+        } else {
+          result.kept += 1;                          // the copy on this device is the same or newer
+        }
+      };
+    });
+
+    transaction.oncomplete = function () { resolve(result); };
+    transaction.onerror = function () { reject(transaction.error); };
+    transaction.onabort = function () { reject(transaction.error); };
+  });
+}
+
+// Merge photos from a backup: a photo that is not here yet is added; one that is here is left alone. Gives back how many were added.
+export async function mergeImages(records) {
+  const database = await openDatabase();
+
+  return new Promise(function (resolve, reject) {
+    const transaction = database.transaction(IMAGE_STORE, 'readwrite');
+    const store = transaction.objectStore(IMAGE_STORE);
+    let added = 0;
+
+    records.forEach(function (record) {
+      const request = store.get(record.id);
+      request.onsuccess = function () {
+        if (!request.result) {
+          store.put(record);
+          added += 1;
+        }
+      };
+    });
+
+    transaction.oncomplete = function () { resolve(added); };
+    transaction.onerror = function () { reject(transaction.error); };
+    transaction.onabort = function () { reject(transaction.error); };
+  });
+}
