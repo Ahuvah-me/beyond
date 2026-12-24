@@ -11,6 +11,7 @@ const editor = document.getElementById('note-body');               // the writin
 export const editorElement = editor;                               // format-bar.js needs it too
 
 const EMPTY = '<div><br></div>';                                   // one empty line: the editor always has at least one line
+const REF_ID = /^[A-Za-z0-9-]{8,64}$/;                             // what a reference id looks like (a random code)
 
 // ---- 1. The only tags a note may contain. Everything else is thrown away (this is the safety rule). ----
 const TAG_MAP = {
@@ -36,6 +37,13 @@ function cleanChildren(from, into) {
       const tag = child.tagName.toUpperCase();
       if (DROP.has(tag)) {
         return;                                                    // dangerous or useless: skip it and everything inside
+      }
+      if (tag === 'SPAN' && REF_ID.test(child.getAttribute('data-ref') || '')) {
+        const mark = document.createElement('span');               // a reference marker: the ONLY attribute allowed is data-ref, and only a plain id
+        mark.setAttribute('data-ref', child.getAttribute('data-ref'));
+        cleanChildren(child, mark);
+        into.appendChild(mark);
+        return;
       }
       const allowed = TAG_MAP[tag];
       if (allowed) {

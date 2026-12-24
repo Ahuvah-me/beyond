@@ -5,7 +5,7 @@
 // FILE: one .json file holding { notes, photos, settings }. Photos are stored inside it as text (base64), so it is ONE file.
 // RESTORE = MERGE: notes that are not on this device are added; a note that exists on both keeps the NEWER edit. Nothing is deleted.
 
-import { listAllNotes, listImages, mergeNotes, mergeImages } from './storage.js';
+import { listAllNotes, listImages, mergeNotes, mergeImages, listGlossary, mergeGlossary } from './storage.js';
 import { sanitizeHtml } from './editor.js';
 import { normaliseLayout } from './layout.js';
 
@@ -94,6 +94,7 @@ async function makeBackup() {
   try {
     const notes = await listAllNotes();
     const images = await listImages();
+    const glossary = await listGlossary();
     const photos = [];
     for (const image of images) {
       photos.push({
@@ -107,6 +108,7 @@ async function makeBackup() {
       savedAt: Date.now(),
       notes: notes,
       photos: photos,
+      glossary: glossary,
       settings: {
         atmosphere: readSetting(SETTING_KEYS.atmosphere),
         layout: readSetting(SETTING_KEYS.layout),
@@ -129,7 +131,7 @@ async function makeBackup() {
     }
     const live = notes.filter(function (note) { return !note.purged && !note.deleted; }).length;
     const trashed = notes.filter(function (note) { return !note.purged && note.deleted; }).length;
-    message = 'Backup saved to your downloads: ' + plural(live, 'note', 'notes') + (trashed ? ' (and ' + trashed + ' in the trash)' : '') + ', ' + plural(photos.length, 'photo', 'photos') + ' (' + formatSize(blob.size) + ').';
+    message = 'Backup saved to your downloads: ' + plural(live, 'note', 'notes') + (trashed ? ' (and ' + trashed + ' in the trash)' : '') + ', ' + plural(photos.length, 'photo', 'photos') + ', ' + plural(glossary.length, 'glossary word', 'glossary words') + ' (' + formatSize(blob.size) + ').';
   } catch (error) {
     console.error('Backup failed:', error);
     message = "Couldn't make the backup. Your device storage may be full.";
@@ -153,6 +155,15 @@ function cleanNote(raw) {
     updatedAt: number(raw.updatedAt, 0),
     deleted: raw.deleted === true
   };
+    if (raw.refs && typeof raw.refs === 'object') {                   // the "only here" references of this note
+    const refs = {};
+    Object.keys(raw.refs).forEach(function (id) {
+      if (/^[A-Za-z0-9-]{8,64}$/.test(id) && typeof raw.refs[id] === 'string') {
+        refs[id] = raw.refs[id].slice(0, 2000);
+      }
+    });
+    note.refs = refs;
+  }
   if (note.format === 'html' && typeof raw.html === 'string') {
     note.html = sanitizeHtml(raw.html);                             // the same safety cleaning as when a note is opened
   } else {
@@ -165,6 +176,20 @@ function cleanNote(raw) {
     note.purged = true;
   }
   return note;
+}
+
+function cleanGlossaryEntry(raw) {
+  if (!raw || typeof raw.key !== 'string' || raw.key === '' || raw.key.length > 200 || typeof raw.text !== 'string') {
+    return null;
+  }
+  return {
+    id: 'w:' + raw.key,
+    key: raw.key,
+    term: typeof raw.term === 'string' ? raw.term.slice(0, 120) : raw.key,
+    text: raw.text.slice(0, 2000),
+    createdAt: Number.isFinite(raw.createdAt) ? raw.createdAt : 0,
+    updatedAt: Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0
+  };
 }
 
 function cleanPhoto(raw) {
@@ -202,9 +227,11 @@ async function readBackupFile(file) {
     }
     const notes = data.notes.map(cleanNote).filter(Boolean);
     const photos = (Array.isArray(data.photos) ? data.photos : []).map(cleanPhoto).filter(Boolean);
+    const glossary = (Array.isArray(data.glossary) ? data.glossary : []).map(cleanGlossaryEntry).filter(Boolean);
     pending = {
       notes: notes,
       photos: photos,
+      glossary: glossary,
       settings: data.settings && typeof data.settings === 'object' ? data.settings : {},
       savedAt: Number.isFinite(data.savedAt) ? data.savedAt : null,
       withSettings: true
@@ -235,6 +262,7 @@ async function restore() {
     }
     const photosAdded = await mergeImages(records);                 // photos first, so a restored atmosphere can find its picture
     const result = await mergeNotes(job.notes);
+    await mergeGlossary(job.glossary);
 
     if (job.withSettings) {
       const s = job.settings;
@@ -307,7 +335,7 @@ function render() {
   title.className = 'option-group-title';
   title.textContent = 'Backup';
   container.append(title);
-  container.append(paragraph('Your writing lives only on this device. A backup file is your safety copy. It holds your notes, trash, photos and settings, and it is never uploaded anywhere.', 'option-group-hint'));
+  container.append(paragraph('Your writing lives only on this device. A backup file is your safety copy. It holds your notes, trash, photos, glossary and settings, and it is never uploaded anywhere.', 'option-group-hint'));
   container.append(paragraph(lastBackupText(), 'option-group-hint backup-last'));
 
   if (pending) {
@@ -316,7 +344,7 @@ function render() {
     const box = document.createElement('div');
     box.className = 'backup-confirm';
     const when = pending.savedAt ? ' saved on ' + new Date(pending.savedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-    box.append(paragraph('This backup' + when + ' has ' + plural(live, 'note', 'notes') + (trashed ? ' (and ' + trashed + ' in the trash)' : '') + ' and ' + plural(pending.photos.length, 'photo', 'photos') + '.', 'backup-summary'));
+    box.append(paragraph('This backup' + when + ' has ' + plural(live, 'note', 'notes') + (trashed ? ' (and ' + trashed + ' in the trash)' : '') + ', ' + plural(pending.photos.length, 'photo', 'photos') + ' and ' + plural(pending.glossary.length, 'glossary word', 'glossary words') + '.', 'backup-summary'));
     box.append(paragraph('Nothing on this device is deleted. Notes you do not have are added; if a note is in both, the newer edit is kept.', 'option-group-hint'));
 
     const label = document.createElement('label');

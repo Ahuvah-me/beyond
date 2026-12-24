@@ -47,7 +47,7 @@ export function getTodayWords() {
 
 // Call this whenever the writing box changes WITHOUT the person typing (a note opens, a prompt is inserted)
 export function markBaseline(extraWords) {
-  baseline = countWords(bodyInput.value) + (extraWords || 0);   // extraWords: words about to be inserted that are not yours
+  baseline = countWords(bodyInput.value) + (typeof extraWords === 'number' ? extraWords : 0);   // extraWords: words about to be inserted that are not yours
 }
 
 // Every real edit: add the new words to today's total

@@ -4,9 +4,10 @@
 
 // ---- 1. Settings: names we use in several places ----
 const DB_NAME = 'beyond';      // the name of our database
-const DB_VERSION = 2;          // the version of its structure; raise it when the structure changes (2 = the photos store was added)
+const DB_VERSION = 3;          // the version of its structure; raise it when the structure changes (3 = the glossary store was added)
 const STORE_NAME = 'notes';    // the "table" inside the database where notes live (called an object store)
 const IMAGE_STORE ='images'    // a second "table": the person's own photos for atmospheres
+const GLOSSARY_STORE = 'glossary'   // a third "table": words with a reference that shows wherever the word appears
 
 // ---- 2. Opening the database ----
 // We open the database ONCE and keep the promise, so every function reuses the same connection.
@@ -35,6 +36,10 @@ function openDatabase() {
       if (!database.objectStoreNames.contains(IMAGE_STORE)) {
         database.createObjectStore(IMAGE_STORE, { keyPath: 'id' });   // photos are found by their id too
       }
+      if (!database.objectStoreNames.contains(GLOSSARY_STORE)) {
+        database.createObjectStore(GLOSSARY_STORE, { keyPath: 'id' });   // glossary words are found by their id
+      }
+
     };
 
     request.onsuccess = function () {
@@ -279,72 +284,52 @@ export function deleteImage(id) {
   return withImageStore('readwrite', function (store) { return store.delete(id); });
 }
 
-// ---- 15. Backup and restore (used by backup.js) ----
-// Every note record, including the ones in the trash and the small "erased" markers.
-export async function listAllNotes() {
+// ---- 16. The glossary: words whose reference shows wherever the word appears (used by refs.js and backup.js) ----
+async function withGlossaryStore(mode, action) {
   const database = await openDatabase();
 
   return new Promise(function (resolve, reject) {
-    const transaction = database.transaction(STORE_NAME, 'readonly');
-    const request = transaction.objectStore(STORE_NAME).getAll();
+    const transaction = database.transaction(GLOSSARY_STORE, mode);
+    const request = action(transaction.objectStore(GLOSSARY_STORE));
     transaction.oncomplete = function () { resolve(request.result); };
-    transaction.onerror = function () { reject(transaction.error); };
-  });
-}
-
-// Merge notes from a backup into the database, in ONE transaction (all or nothing).
-// Rule: a note that is not here yet is added; a note that is here is replaced only when the backup's copy was edited LATER.
-// Nothing here is ever deleted. Gives back { added, updated, kept }.
-export async function mergeNotes(incoming) {
-  const database = await openDatabase();
-
-  return new Promise(function (resolve, reject) {
-    const transaction = database.transaction(STORE_NAME, 'readwrite');
-    const store = transaction.objectStore(STORE_NAME);
-    const result = { added: 0, updated: 0, kept: 0 };
-
-    incoming.forEach(function (note) {
-      const request = store.get(note.id);
-      request.onsuccess = function () {
-        const existing = request.result;
-        if (!existing) {
-          store.put(note);
-          result.added += 1;
-        } else if (note.updatedAt > existing.updatedAt) {
-          store.put(note);
-          result.updated += 1;
-        } else {
-          result.kept += 1;                          // the copy on this device is the same or newer
-        }
-      };
-    });
-
-    transaction.oncomplete = function () { resolve(result); };
     transaction.onerror = function () { reject(transaction.error); };
     transaction.onabort = function () { reject(transaction.error); };
   });
 }
 
-// Merge photos from a backup: a photo that is not here yet is added; one that is here is left alone. Gives back how many were added.
-export async function mergeImages(records) {
+// Every glossary entry: { id, key, term, text, createdAt, updatedAt }
+export function listGlossary() {
+  return withGlossaryStore('readonly', function (store) { return store.getAll(); });
+}
+
+export function saveGlossaryEntry(entry) {
+  return withGlossaryStore('readwrite', function (store) { return store.put(entry); });
+}
+
+export function deleteGlossaryEntry(id) {
+  return withGlossaryStore('readwrite', function (store) { return store.delete(id); });
+}
+
+// Merge glossary entries from a backup: a new word is added; a word that is here is replaced only if the backup's copy is newer.
+export async function mergeGlossary(entries) {
   const database = await openDatabase();
 
   return new Promise(function (resolve, reject) {
-    const transaction = database.transaction(IMAGE_STORE, 'readwrite');
-    const store = transaction.objectStore(IMAGE_STORE);
-    let added = 0;
+    const transaction = database.transaction(GLOSSARY_STORE, 'readwrite');
+    const store = transaction.objectStore(GLOSSARY_STORE);
+    let changed = 0;
 
-    records.forEach(function (record) {
-      const request = store.get(record.id);
+    entries.forEach(function (entry) {
+      const request = store.get(entry.id);
       request.onsuccess = function () {
-        if (!request.result) {
-          store.put(record);
-          added += 1;
+        if (!request.result || entry.updatedAt > request.result.updatedAt) {
+          store.put(entry);
+          changed += 1;
         }
       };
     });
 
-    transaction.oncomplete = function () { resolve(added); };
+    transaction.oncomplete = function () { resolve(changed); };
     transaction.onerror = function () { reject(transaction.error); };
     transaction.onabort = function () { reject(transaction.error); };
   });

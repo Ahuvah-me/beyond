@@ -1,6 +1,7 @@
 import './editor.js';                                           // the rich-text writing box (must load first)
 import './format-bar.js';                                       // the floating bold/italic/heading bar
 import './autoclose.js';                                        // closes brackets and quotes as you type
+import { getPlaceRefs } from './refs.js';                        // references on words
 import { parseQuery, noteMatches, findRanges, makeSnippet, appendHighlighted, showMatchesIn, clearMatchHighlight } from './search.js';   // searching
 // Bring in the storage functions from storage.js
 import { createNote, saveNote, getNote, listNotes, getLatestNote, requestPersistentStorage, trashNote, restoreNote, purgeNote, listTrash } from './storage.js';
@@ -169,6 +170,7 @@ async function saveNow() {
   currentNote.body = bodyInput.value;                  // plain text (search, word count, backup)
   currentNote.html = bodyInput.html;                   // the formatted copy
   currentNote.format = 'html';
+  currentNote.refs = getPlaceRefs();                   // the references that belong to this note only
   currentNote.updatedAt = Date.now();
 
   try {
@@ -364,7 +366,7 @@ function showNote(note, isSaved) {
   bodyInput.scrollTop = 0;                             // show the top of the note
 
   updateWordCount();
-  document.dispatchEvent(new CustomEvent('beyond:note-shown'));   // today.js: the words on screen changed without typing
+  document.dispatchEvent(new CustomEvent('beyond:note-shown', { detail: { note: note } }));
   renderNoteList();                                    // moves the highlight to this note's row
 }
 

@@ -5,6 +5,7 @@
 // HOW: every button runs document.execCommand(), the browser's built-in formatting. Using it keeps Ctrl+Z (undo) working.
 
 import { editorElement } from './editor.js';
+import { openReferenceEditor, selectionHasReference } from './refs.js';
 
 const editor = editorElement;
 
@@ -21,7 +22,9 @@ const BUTTONS = [
   { id: 'ul',     label: '\u2022', title: 'Bullet list',        run: function () { toggleList('insertUnorderedList', 'ul'); }, active: function () { return inside('ul'); } },
   { id: 'ol',     label: '1.', title: 'Numbered list',          run: function () { toggleList('insertOrderedList', 'ol'); },   active: function () { return inside('ol'); } },
   'sep',
-  { id: 'quote',  label: '\u201C', title: 'Quote',              run: function () { toggleBlock('blockquote'); },             active: function () { return inside('blockquote'); } }
+  { id: 'quote',  label: '\u201C', title: 'Quote',              run: function () { toggleBlock('blockquote'); },             active: function () { return inside('blockquote'); } },
+  'sep',
+  { id: 'ref',    label: 'Ref', title: 'Add or open a reference', run: function () { openReferenceEditor(); },                 active: function () { return selectionHasReference(); } }
 ];
 
 // ---- Helpers ----
@@ -104,6 +107,9 @@ BUTTONS.forEach(function (item) {
   button.addEventListener('click', function () {
     editor.focus();
     item.run();
+    if (item.id === 'ref') {
+      return;                                                      // the reference card opens instead; it saves by itself
+    }
     editor.dispatchEvent(new Event('input', { bubbles: true }));   // so the note saves and the words recount
     refresh();
   });
