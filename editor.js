@@ -235,3 +235,25 @@ editor.addEventListener('drop', function (event) {
 });
 
 setContent({ body: '' });                                          // start with one empty line
+
+
+// ---- 8. Enter inside a quote ends the quote ----
+// A quote is a short pull-out. Pressing Enter in it starts a normal line below it. (Shift+Enter keeps a line break INSIDE the quote.)
+editor.addEventListener('beforeinput', function (event) {
+  if (event.inputType !== 'insertParagraph') {
+    return;
+  }
+  const selection = window.getSelection();
+  if (!selection.rangeCount) {
+    return;
+  }
+  const start = selection.anchorNode;
+  const element = start && start.nodeType === 1 ? start : start && start.parentElement;
+  const quote = element ? element.closest('blockquote') : null;
+  if (!quote || !editor.contains(quote)) {
+    return;                                                        // not in a quote: Enter works as usual
+  }
+  event.preventDefault();
+  document.execCommand('insertParagraph');                         // make the new line (it starts inside the quote)...
+  document.execCommand('outdent');                                 // ...then lift it out of the quote
+});
