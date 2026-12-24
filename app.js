@@ -1,10 +1,11 @@
+// Bring in the storage functions from storage.js
 import './editor.js';                                           // the rich-text writing box (must load first)
 import './format-bar.js';                                       // the floating bold/italic/heading bar
 import './autoclose.js';                                        // closes brackets and quotes as you type
 import { getPlaceRefs } from './refs.js';                        // references on words
 import { parseQuery, noteMatches, findRanges, makeSnippet, appendHighlighted, showMatchesIn, clearMatchHighlight } from './search.js';   // searching
-// Bring in the storage functions from storage.js
-import { createNote, saveNote, getNote, listNotes, getLatestNote, requestPersistentStorage, trashNote, restoreNote, purgeNote, listTrash } from './storage.js';
+import { createNote, saveNote, getNote, getLatestNote, requestPersistentStorage, trashNote, restoreItem, purgeItem, listTrash, listLibrary } from './storage.js';
+import { initLibrary, wireList, setRecords, renderTree, decorateScriptItem, openNewMenu, requestReveal, nextOrderIn, pathOf, kindOf, isSelecting, toggleSelect, setToolsVisible } from './library.js';   // books, volumes and scripts
 // Bring in the atmosphere tools, and apply the saved atmosphere straight away
 import { startAtmosphere } from './apply-atmosphere.js';
 startAtmosphere();
@@ -277,6 +278,67 @@ function formatEditedDate(timestamp) {
   return dayAndMonth + ', ' + time;
 }
 
+// One script row: the button that opens it, plus the options button (and the tick box in Select mode)
+function makeScriptItem(note, options) {
+  const item = document.createElement('li');
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'note-item';
+  button.dataset.noteId = note.id;                 // remember which note this row belongs to (used in Part B)
+  button.title = note.title.trim() || 'Untitled';  // the tooltip, useful when the aside is a slim rail
+
+  // A one-letter label that only the slim rail shows
+  const initial = document.createElement('span');
+  initial.className = 'note-item-initial';
+  initial.setAttribute('aria-hidden', 'true');
+  initial.textContent = Array.from(note.title.trim() || 'Untitled')[0].toUpperCase();
+
+  // Mark the row of the note that is open right now
+  if (currentNote && note.id === currentNote.id) {
+    button.classList.add('is-active');
+    button.setAttribute('aria-current', 'true');
+  }
+
+  const title = document.createElement('span');
+  title.className = 'note-item-title';
+  const titleText = note.title.trim() || 'Untitled';
+  appendHighlighted(title, titleText, note.title.trim() ? findRanges(titleText, searchTerms) : []);   // text nodes + <mark>, never as code
+
+  const words = countWords(note.body);
+  const meta = document.createElement('span');
+  meta.className = 'note-item-meta';
+  meta.textContent = words.toLocaleString() + (words === 1 ? ' word' : ' words') + ' · ' + formatEditedDate(note.updatedAt);
+
+  button.appendChild(initial);
+  button.appendChild(title);
+  button.appendChild(meta);
+
+  // While searching, say where the script lives ("Book › Volume")
+  if (options && options.showPath) {
+    const path = pathOf(note);
+    if (path !== '') {
+      const where = document.createElement('span');
+      where.className = 'note-item-path';
+      where.textContent = path;
+      button.appendChild(where);
+    }
+  }
+
+  // A short preview: squash all whitespace to single spaces, then keep the first 80 characters
+  // While searching, the preview is a snippet around the first match, with the matching words highlighted
+  const snippet = makeSnippet(note.body, searchTerms, 80);
+  if (snippet.text !== '') {
+    const preview = document.createElement('span');
+    preview.className = 'note-item-preview';
+    appendHighlighted(preview, snippet.text, snippet.ranges);
+    button.appendChild(preview);
+  }
+
+  item.appendChild(button);
+  decorateScriptItem(item, note);                  // library.js: the "..." options button, and the tick box in Select mode
+  return item;
+}
+
 // Build the list from the database. It never throws, so a list problem can never look like a failed save.
 async function renderNoteList() {
   try {
@@ -285,62 +347,28 @@ async function renderNoteList() {
       return;
     }
 
-    const allNotes = await listNotes();                // newest edit first, trash left out
-    const notes = allNotes.filter(function (note) { return noteMatches(note, searchTerms); });   // while searching, only the matches
-    listEmptyElement.textContent = searchTerms.length > 0 && allNotes.length > 0
+    const records = await listLibrary();               // scripts, volumes and books (trash left out)
+    setRecords(records);                               // library.js keeps its own copy to draw the tree
+    const allScripts = records.filter(function (record) { return kindOf(record) === 'script'; });
+    const searching = searchTerms.length > 0;
+    const notes = allScripts
+      .filter(function (note) { return noteMatches(note, searchTerms); })   // while searching, only the matching scripts
+      .sort(function (a, b) { return b.updatedAt - a.updatedAt; });
+    listEmptyElement.textContent = searching && allScripts.length > 0
       ? 'No notes match what you typed.'
       : 'Nothing here yet. Start writing.';
     announceResults(notes.length);
 
     noteListElement.textContent = '';                  // empty the list before rebuilding it
-    listEmptyElement.hidden = notes.length > 0;        // show "Nothing here yet" only when there are no notes
+    listEmptyElement.hidden = searching ? notes.length > 0 : records.length > 0;
 
-    for (const note of notes) {
-      const item = document.createElement('li');
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'note-item';
-      button.dataset.noteId = note.id;                 // remember which note this row belongs to (used in Part B)
-      button.title = note.title.trim() || 'Untitled';  // the tooltip, useful when the aside is a slim rail
-
-      // A one-letter label that only the slim rail shows
-      const initial = document.createElement('span');
-      initial.className = 'note-item-initial';
-      initial.setAttribute('aria-hidden', 'true');
-      initial.textContent = Array.from(note.title.trim() || 'Untitled')[0].toUpperCase();
-
-      // Mark the row of the note that is open right now
-      if (currentNote && note.id === currentNote.id) {
-        button.classList.add('is-active');
-        button.setAttribute('aria-current', 'true');
+    // NOTE: no "await" from here to the end of the drawing, so two quick redraws can never mix their rows
+    if (searching) {
+      for (const note of notes) {                      // a flat list of matches, each with the book and volume it lives in
+        noteListElement.appendChild(makeScriptItem(note, { showPath: true }));
       }
-
-      const title = document.createElement('span');
-      title.className = 'note-item-title';
-      const titleText = note.title.trim() || 'Untitled';
-      appendHighlighted(title, titleText, note.title.trim() ? findRanges(titleText, searchTerms) : []);   // text nodes + <mark>, never as code
-
-      const words = countWords(note.body);
-      const meta = document.createElement('span');
-      meta.className = 'note-item-meta';
-      meta.textContent = words.toLocaleString() + (words === 1 ? ' word' : ' words') + ' · ' + formatEditedDate(note.updatedAt);
-
-      button.appendChild(initial);
-      button.appendChild(title);
-      button.appendChild(meta);
-
-      // A short preview: squash all whitespace to single spaces, then keep the first 80 characters
-      // While searching, the preview is a snippet around the first match, with the matching words highlighted
-      const snippet = makeSnippet(note.body, searchTerms, 80);
-      if (snippet.text !== '') {
-        const preview = document.createElement('span');
-        preview.className = 'note-item-preview';
-        appendHighlighted(preview, snippet.text, snippet.ranges);
-        button.appendChild(preview);
-      }
-
-      item.appendChild(button);
-      noteListElement.appendChild(item);
+    } else {
+      renderTree(noteListElement, makeScriptItem);     // books, then volumes, then loose scripts
     }
   } catch (error) {
     console.error('Could not build the note list:', error);
@@ -366,7 +394,8 @@ function showNote(note, isSaved) {
   bodyInput.scrollTop = 0;                             // show the top of the note
 
   updateWordCount();
-  document.dispatchEvent(new CustomEvent('beyond:note-shown', { detail: { note: note } }));
+  document.dispatchEvent(new CustomEvent('beyond:note-shown', { detail: { note: note } }));   // today.js: the words on screen changed without typing
+  requestReveal();                                     // open the volume and book that hold this script
   renderNoteList();                                    // moves the highlight to this note's row
 }
 
@@ -410,7 +439,7 @@ async function switchNotes(doSwitch) {
 async function openNote(noteId) {
   if (currentNote && noteId === currentNote.id) {
     showSearchMatch();                                 // already open: still jump to the match
-    closeAsideOnPhone();                               // and get out of the way                               // already open: just get out of the way
+    closeAsideOnPhone();                               // and get out of the way
     return;
   }
 
@@ -431,20 +460,34 @@ async function openNote(noteId) {
   });
 }
 
-// Start a fresh page
-async function startNewNote() {
-    setView('notes');                                    // if the trash was showing, go back to your notes
-  showNote(createNote(), false);
-  const pageIsEmpty = titleInput.value.trim() === '' && bodyInput.value.trim() === '';
+// Start a fresh script. parentId = the volume it should live in (or nothing, for a loose script).
+async function startNewNote(parentId) {
+  const holderId = typeof parentId === 'string' ? parentId : null;   // the click on the old button passed an Event, not an id
+  setView('notes');                                    // if the trash was showing, go back to your notes
 
-  if (pageIsEmpty) {
-    closeAsideOnPhone();                               // already a blank page: stay on it
+  const makeFresh = function () {
+    const fresh = createNote();
+    if (holderId) {
+      fresh.parentId = holderId;
+      fresh.order = nextOrderIn(holderId);             // at the end of that volume
+    }
+    return fresh;
+  };
+
+  const pageIsEmpty = titleInput.value.trim() === '' && bodyInput.value.trim() === '';
+  if (pageIsEmpty && !currentNoteIsSaved && !isSwitching) {
+    // The page on screen is already a blank, unsaved script: use it, but put it where it was asked to go
+    currentNote.parentId = holderId;
+    currentNote.order = holderId ? nextOrderIn(holderId) : 0;
+    requestReveal();
+    renderNoteList();
+    closeAsideOnPhone();
     bodyInput.focus();
     return;
   }
 
   await switchNotes(async function () {
-    showNote(createNote());                            // a new note that is NOT saved until you type
+    showNote(makeFresh(), false);                      // a new script that is NOT saved until you type
     setStatus('', false);
     closeAsideOnPhone();
     bodyInput.focus();
@@ -455,11 +498,17 @@ async function startNewNote() {
 noteListElement.addEventListener('click', function (event) {
   const row = event.target.closest('.note-item');      // climb from whatever was clicked up to its row button
   if (row) {
+    if (isSelecting()) {
+      toggleSelect(row.dataset.noteId);                // Select mode: a click ticks the row
+      return;
+    }
     openNote(row.dataset.noteId);                      // the id we stored in data-note-id in Part A
   }
 });
 
-newNoteButton.addEventListener('click', startNewNote);
+newNoteButton.addEventListener('click', function () {
+  openNewMenu(newNoteButton);                          // script, volume or book
+});
 // =====================================================================
 // FEATURE 3, PART C: delete, trash, restore, delete forever
 // =====================================================================
@@ -480,13 +529,26 @@ function updateDeleteButton() {
 }
 
 // The label of the button at the bottom of the aside: "Trash (2)" or "Back to notes"
+// What the trash view shows: things that went to the trash together with a book or volume are folded into it ("+N inside")
+function foldTrash(all) {
+  const ids = new Set(all.map(function (record) { return record.id; }));
+  const inside = new Map();
+  all.forEach(function (record) {
+    if (record.trashedWith && ids.has(record.trashedWith)) {
+      inside.set(record.trashedWith, (inside.get(record.trashedWith) || 0) + 1);
+    }
+  });
+  const shown = all.filter(function (record) { return !(record.trashedWith && ids.has(record.trashedWith)); });
+  return { shown: shown, inside: inside };
+}
+
 async function updateTrashButton() {
   if (viewMode === 'trash') {
     trashToggle.textContent = '← Back to notes';
     return;
   }
   try {
-    const trashed = await listTrash();
+    const trashed = foldTrash(await listTrash()).shown;
     trashToggle.textContent = trashed.length > 0 ? 'Trash (' + trashed.length + ')' : 'Trash';
   } catch (error) {
     console.error('Could not count the trash:', error);
@@ -500,13 +562,15 @@ function setView(mode) {
     setSidebarOpen(true);                              // the trash needs the full panel, not the slim rail
   }
   listHeading.hidden = mode !== 'trash';               // the "Trash" heading shows only in the trash view
+  setToolsVisible(mode !== 'trash');                   // the Select tools belong to your scripts, not the trash
   renderNoteList();                                    // draws the list that matches viewMode
   updateTrashButton();
 }
 
 // Draw the trash list. Each row has Restore and Delete forever buttons.
 async function renderTrashList() {
-  const allTrash = await listTrash();
+  const folded = foldTrash(await listTrash());
+  const allTrash = folded.shown;
   const notes = allTrash.filter(function (note) { return noteMatches(note, searchTerms); });   // search works in the trash too
 
   noteListElement.textContent = '';
@@ -519,14 +583,18 @@ async function renderTrashList() {
     const box = document.createElement('div');
     box.className = 'trash-item';
 
+    const kind = kindOf(note);
     const title = document.createElement('span');
     title.className = 'note-item-title';
-    const trashTitle = note.title.trim() || 'Untitled';
+    const trashTitle = note.title.trim() || (kind === 'script' ? 'Untitled' : kind === 'volume' ? 'Untitled volume' : 'Untitled book');
     appendHighlighted(title, trashTitle, note.title.trim() ? findRanges(trashTitle, searchTerms) : []);
 
     const meta = document.createElement('span');
     meta.className = 'note-item-meta';
-    meta.textContent = 'Deleted ' + formatEditedDate(note.deletedAt || note.updatedAt);
+    const insideCount = folded.inside.get(note.id) || 0;
+    meta.textContent = (kind === 'script' ? '' : (kind === 'book' ? 'Book' : 'Volume') + ' \u00B7 ')
+      + 'Deleted ' + formatEditedDate(note.deletedAt || note.updatedAt)
+      + (insideCount > 0 ? ' \u00B7 +' + insideCount + ' inside' : '');
 
     const actions = document.createElement('div');
     actions.className = 'trash-actions';
@@ -620,7 +688,7 @@ noteListElement.addEventListener('click', async function (event) {
 
   try {
     if (actionButton.dataset.action === 'restore') {
-      await restoreNote(noteId);
+      await restoreItem(noteId);                       // a volume or book also brings back what went to the trash with it
     } else if (actionButton.dataset.action === 'purge') {
       const name = actionButton.closest('.trash-item').querySelector('.note-item-title').textContent;
       const sure = await askToConfirm(
@@ -632,7 +700,7 @@ noteListElement.addEventListener('click', async function (event) {
       if (!sure) {
         return;
       }
-      await purgeNote(noteId);
+      await purgeItem(noteId);                         // erases it and whatever went to the trash with it
     }
     renderNoteList();                                  // redraw the trash list (the note is gone from it)
     updateTrashButton();
@@ -642,12 +710,43 @@ noteListElement.addEventListener('click', async function (event) {
   }
 });
 
+// Called by library.js after it changed something in the database (made, moved, renamed or deleted a volume or book)
+async function afterLibraryChange() {
+  try {
+    if (currentNote && currentNoteIsSaved) {
+      const fresh = await getNote(currentNote.id);
+      if (!fresh || fresh.deleted) {
+        // the open script went to the trash together with its volume: open another one
+        const next = await getLatestNote();
+        showNote(next || createNote(), Boolean(next));
+        setStatus('', false);
+      } else {
+        // saveNow writes the WHOLE record, so keep the place in the tree up to date or the next save would undo the move
+        currentNote.parentId = fresh.parentId || null;
+        currentNote.order = fresh.order || 0;
+      }
+    }
+  } catch (error) {
+    console.error('Could not refresh after a change:', error);
+  }
+  await renderNoteList();
+  await updateTrashButton();
+}
+
+initLibrary({
+  refresh: renderNoteList,
+  startNewScript: startNewNote,
+  flush: saveNow,
+  changed: afterLibraryChange,
+  currentId: function () { return currentNote ? currentNote.id : null; }
+});
+wireList(noteListElement);
+
 deleteButton.addEventListener('click', moveCurrentNoteToTrash);
 
 trashToggle.addEventListener('click', function () {
   setView(viewMode === 'trash' ? 'notes' : 'trash');
 });
-
 // =====================================================================
 // FEATURE 6: search
 // =====================================================================

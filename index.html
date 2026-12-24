@@ -49,7 +49,7 @@
           </svg>
         </button>
         <h1 class="app-name">Beyond</h1>
-        <button type="button" class="new-note" id="new-note" aria-label="New note" title="New note"><span class="new-note-plus" aria-hidden="true">+</span><span class="new-note-label">New note</span></button>
+      <button type="button" class="new-note" id="new-note" aria-label="New script, volume or book" aria-haspopup="menu" aria-expanded="false" title="New script, volume or book"><span class="new-note-plus" aria-hidden="true">+</span><span class="new-note-label">New</span><span class="new-note-caret" aria-hidden="true">▾</span></button>
       </div>
 
       <input type="search" class="search" id="search" placeholder="Search your writing" aria-label="Search your writing" autocomplete="off">
@@ -140,9 +140,10 @@
         </div>
       </section>
 
-      <section class="editor" aria-label="Writing area">
+            <section class="editor" aria-label="Writing area">
         <input id="note-title" class="note-title" type="text" placeholder="Title your thoughts" aria-label="Title" autocomplete="off">
-      <div id="note-body" class="note-body" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Your writing" data-placeholder="Engage your mind" data-empty="true" spellcheck="true"></div>
+        <div id="note-body" class="note-body" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Your writing" data-placeholder="Engage your mind" data-empty="true" spellcheck="true"></div>
+      </section>
 
       <!-- THE ONE BOTTOM STRIP: words today with the goal bar on the left; save status and Delete on the right. -->
       <div class="below-paper" id="below-paper">

@@ -1531,3 +1531,152 @@ textarea {
 .ref-primary { background: var(--accent-colour); color: var(--accent-text-colour); border-color: var(--accent-colour); }
 .ref-primary:hover { background: var(--accent-colour); filter: brightness(1.08); }
 .ref-danger { color: var(--error-colour, #a8211a); }
+/* ----------------------------------------------------------
+   Step 8: books, volumes and scripts in the notes list
+   ---------------------------------------------------------- */
+.new-note-caret { font-size: 0.8rem; opacity: 0.8; }
+
+.lib-item { position: relative; }
+.lib-script { padding-left: calc(var(--depth, 0) * 0.9rem); }
+.lib-script > .note-item { padding-right: 2.2rem; }          /* room for the "..." button */
+.lib-script.is-selecting { padding-left: calc(var(--depth, 0) * 0.9rem + 1.7rem); }
+
+.lib-children { list-style: none; margin: 0.25rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.lib-empty {
+  padding: 0.2rem 0.8rem 0.2rem calc(var(--depth, 1) * 0.9rem + 0.8rem);
+  color: var(--soft-text-colour);
+  font-size: 0.85rem;
+  font-style: italic;
+}
+
+/* A book or volume row */
+.container-main {
+  display: grid;
+  grid-template-columns: 1rem 1fr;
+  column-gap: 0.4rem;
+  row-gap: 0.1rem;
+  align-items: center;
+  width: calc(100% - var(--tab-gap));
+  padding: 0.6rem 2.2rem 0.6rem calc(0.8rem + var(--depth, 0) * 0.9rem);
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.container-main:hover { background: var(--active-background); }
+.container-main:focus-visible { outline: 2px solid var(--accent-colour); outline-offset: -2px; }
+.lib-volume.is-selecting > .container-main { padding-left: calc(2.5rem + var(--depth, 0) * 0.9rem); }
+.is-selected > .container-main, .is-selected > .note-item { background: var(--active-background); }
+
+.container-caret { grid-row: 1 / span 2; width: 0; height: 0; border-left: 0.35rem solid currentColor; border-top: 0.25rem solid transparent; border-bottom: 0.25rem solid transparent; transition: transform 0.15s ease; justify-self: center; }
+.container-main[aria-expanded="true"] .container-caret { transform: rotate(90deg); }
+.container-title { grid-column: 2; font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.container-badge {
+  display: none;
+}
+.lib-book > .container-main .container-title::before,
+.lib-volume > .container-main .container-title::before {
+  display: inline-block;
+  margin-right: 0.4rem;
+  padding: 0 0.4rem;
+  border: 1px solid var(--line-colour);
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: normal;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: 0.1em;
+  color: var(--soft-text-colour);
+}
+.lib-book > .container-main .container-title::before { content: "Book"; }
+.lib-volume > .container-main .container-title::before { content: "Volume"; }
+.container-meta { grid-column: 2; font-size: 0.85rem; color: var(--soft-text-colour); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.container-initial { display: none; }
+.note-item-path { display: block; font-size: 0.8rem; color: var(--soft-text-colour); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The "..." options button on every row */
+.row-menu {
+  position: absolute;
+  top: 0.3rem;
+  right: calc(var(--tab-gap) + 0.15rem);
+  width: 1.9rem;
+  height: 1.9rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--soft-text-colour);
+  font: inherit;
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.row-menu:hover, .row-menu[aria-expanded="true"] { background: var(--line-colour); color: var(--text-colour); }
+.row-menu:focus-visible { outline: 2px solid var(--accent-colour); outline-offset: 1px; }
+
+.row-check { position: absolute; left: calc(var(--depth, 0) * 0.9rem + 0.5rem); top: 0.85rem; width: 1.1rem; height: 1.1rem; accent-color: var(--accent-colour); }
+
+/* Select button and the select bar */
+.list-tools { display: flex; justify-content: flex-end; margin: 0.4rem var(--tab-gap) 0.2rem 0; }
+.list-tool {
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--line-colour);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-colour);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.list-tool:hover:not(:disabled) { background: var(--active-background); }
+.list-tool:disabled { opacity: 0.45; cursor: default; }
+.list-tool[aria-pressed="true"] { background: var(--accent-colour); color: var(--accent-text-colour); border-color: var(--accent-colour); }
+.list-tool:focus-visible { outline: 2px solid var(--accent-colour); outline-offset: 2px; }
+.select-bar { margin: 0.5rem var(--tab-gap) 0.5rem 0; padding: 0.6rem; border: 1px solid var(--line-colour); border-radius: 12px; background: var(--surface-background); }
+.select-count { display: block; margin-bottom: 0.4rem; font-size: 0.85rem; color: var(--soft-text-colour); }
+.select-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+
+/* The popup menu */
+.lib-menu {
+  position: fixed;
+  z-index: 60;
+  min-width: 12rem;
+  max-width: calc(100vw - 1rem);
+  padding: 0.3rem;
+  border: 1px solid var(--line-colour);
+  border-radius: 12px;
+  background: var(--surface-background);
+  color: var(--text-colour);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+.lib-menu-item { display: block; width: 100%; padding: 0.55rem 0.8rem; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lib-menu-item:hover, .lib-menu-item:focus-visible { background: var(--active-background); outline: none; }
+.lib-menu-item.is-danger { color: var(--error-colour); }
+
+/* The question boxes */
+.lib-dialog .dialog-buttons.is-stacked { flex-direction: column; align-items: stretch; }
+.lib-dialog .dialog-buttons.is-stacked .button { text-align: left; overflow-wrap: anywhere; }
+.lib-dialog .dialog-buttons.is-stacked { max-height: 50vh; overflow-y: auto; }
+.lib-label { display: block; font-size: 0.9rem; color: var(--soft-text-colour); }
+.lib-input { display: block; width: 100%; margin-top: 0.3rem; padding: 0.6rem 0.8rem; border: 1px solid var(--line-colour); border-radius: 10px; background: var(--page-background); color: var(--text-colour); font: inherit; box-sizing: border-box; }
+.lib-input:focus-visible { outline: 2px solid var(--accent-colour); outline-offset: 1px; }
+.lib-problem { min-height: 1.2rem; margin: 0.3rem 0 0.8rem; font-size: 0.85rem; color: var(--error-colour); }
+
+/* The slim rail: books and volumes shrink to one letter, their contents stay hidden */
+@media (min-width: 700px) {
+  .app.sidebar-closed .container-caret,
+  .app.sidebar-closed .container-title,
+  .app.sidebar-closed .container-meta,
+  .app.sidebar-closed .row-menu,
+  .app.sidebar-closed .row-check,
+  .app.sidebar-closed .lib-children,
+  .app.sidebar-closed .list-tools,
+  .app.sidebar-closed .select-bar,
+  .app.sidebar-closed .note-item-path,
+  .app.sidebar-closed .new-note-caret { display: none; }
+  .app.sidebar-closed .container-main { display: flex; justify-content: center; width: calc(100% - var(--tab-gap)); padding: 0; height: 2.5rem; }
+  .app.sidebar-closed .container-initial { display: block; font-size: 1rem; font-weight: bold; }
+  .app.sidebar-closed .lib-script, .app.sidebar-closed .lib-script.is-selecting { padding-left: 0; }
+}

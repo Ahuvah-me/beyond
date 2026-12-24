@@ -4,7 +4,7 @@
 
 // ---- 1. Settings: names we use in several places ----
 const DB_NAME = 'beyond';      // the name of our database
-const DB_VERSION = 3;          // the version of its structure; raise it when the structure changes (3 = the glossary store was added)
+const DB_VERSION = 3;          // the version of its structure; raise it when the structure changes (2 = the photos store was added, 3 = the glossary store)
 const STORE_NAME = 'notes';    // the "table" inside the database where notes live (called an object store)
 const IMAGE_STORE ='images'    // a second "table": the person's own photos for atmospheres
 const GLOSSARY_STORE = 'glossary'   // a third "table": words with a reference that shows wherever the word appears
@@ -39,7 +39,6 @@ function openDatabase() {
       if (!database.objectStoreNames.contains(GLOSSARY_STORE)) {
         database.createObjectStore(GLOSSARY_STORE, { keyPath: 'id' });   // glossary words are found by their id
       }
-
     };
 
     request.onsuccess = function () {
@@ -70,6 +69,9 @@ export function createNote() {
     title: '',
     body: '',
     format: 'text',                                // lets step 5 add richer formats without breaking old notes
+    kind: 'script',                                // 'script' (a page), 'volume' (a collection of scripts) or 'book' (a collection of volumes)
+    parentId: null,                                // the volume (or book) this belongs to, or null when it stands alone
+    order: 0,                                      // its place among its neighbours inside a volume or book
     createdAt: now,
     updatedAt: now,                                // sync (Version 2) uses this to know which copy is newer
     deleted: false                                 // the trash marker: true means "in the trash", not erased
@@ -117,8 +119,8 @@ export async function getNote(id) {
   });
 }
 
-// ---- 6. Reading all notes (newest edit first, trash left out) ----
-export async function listNotes() {
+// ---- 6. Reading everything that is not in the trash: scripts, volumes and books ----
+export async function listLibrary() {
   const database = await openDatabase();
 
   return new Promise(function (resolve, reject) {
@@ -135,6 +137,12 @@ export async function listNotes() {
       reject(transaction.error);
     };
   });
+}
+
+// Only the scripts (the pages you write on), newest edit first
+export async function listNotes() {
+  const everything = await listLibrary();
+  return everything.filter(function (record) { return record.kind !== 'volume' && record.kind !== 'book'; });
 }
 
 // ---- 7. The note we should open when the app starts ----
@@ -283,6 +291,76 @@ export async function listImages() {
 export function deleteImage(id) {
   return withImageStore('readwrite', function (store) { return store.delete(id); });
 }
+// ---- 15. Backup and restore (used by backup.js) ----
+// Every note record, including the ones in the trash and the small "erased" markers.
+export async function listAllNotes() {
+  const database = await openDatabase();
+
+  return new Promise(function (resolve, reject) {
+    const transaction = database.transaction(STORE_NAME, 'readonly');
+    const request = transaction.objectStore(STORE_NAME).getAll();
+    transaction.oncomplete = function () { resolve(request.result); };
+    transaction.onerror = function () { reject(transaction.error); };
+  });
+}
+
+// Merge notes from a backup into the database, in ONE transaction (all or nothing).
+// Rule: a note that is not here yet is added; a note that is here is replaced only when the backup's copy was edited LATER.
+// Nothing here is ever deleted. Gives back { added, updated, kept }.
+export async function mergeNotes(incoming) {
+  const database = await openDatabase();
+
+  return new Promise(function (resolve, reject) {
+    const transaction = database.transaction(STORE_NAME, 'readwrite');
+    const store = transaction.objectStore(STORE_NAME);
+    const result = { added: 0, updated: 0, kept: 0 };
+
+    incoming.forEach(function (note) {
+      const request = store.get(note.id);
+      request.onsuccess = function () {
+        const existing = request.result;
+        if (!existing) {
+          store.put(note);
+          result.added += 1;
+        } else if (note.updatedAt > existing.updatedAt) {
+          store.put(note);
+          result.updated += 1;
+        } else {
+          result.kept += 1;                          // the copy on this device is the same or newer
+        }
+      };
+    });
+
+    transaction.oncomplete = function () { resolve(result); };
+    transaction.onerror = function () { reject(transaction.error); };
+    transaction.onabort = function () { reject(transaction.error); };
+  });
+}
+
+// Merge photos from a backup: a photo that is not here yet is added; one that is here is left alone. Gives back how many were added.
+export async function mergeImages(records) {
+  const database = await openDatabase();
+
+  return new Promise(function (resolve, reject) {
+    const transaction = database.transaction(IMAGE_STORE, 'readwrite');
+    const store = transaction.objectStore(IMAGE_STORE);
+    let added = 0;
+
+    records.forEach(function (record) {
+      const request = store.get(record.id);
+      request.onsuccess = function () {
+        if (!request.result) {
+          store.put(record);
+          added += 1;
+        }
+      };
+    });
+
+    transaction.oncomplete = function () { resolve(added); };
+    transaction.onerror = function () { reject(transaction.error); };
+    transaction.onabort = function () { reject(transaction.error); };
+  });
+}
 
 // ---- 16. The glossary: words whose reference shows wherever the word appears (used by refs.js and backup.js) ----
 async function withGlossaryStore(mode, action) {
@@ -332,5 +410,227 @@ export async function mergeGlossary(entries) {
     transaction.oncomplete = function () { resolve(changed); };
     transaction.onerror = function () { reject(transaction.error); };
     transaction.onabort = function () { reject(transaction.error); };
+  });
+}
+
+// ---- 17. Volumes and books (used by library.js and app.js) ----
+// Every record lives in the same store as the notes. A record's "kind" says what it is:
+//   script = a page you write on (a note)   volume = a collection of scripts   book = a collection of volumes
+// A script or volume points at the volume or book that holds it with "parentId". "order" sorts the items inside one holder.
+function kindOf(record) {
+  return record.kind === 'volume' || record.kind === 'book' ? record.kind : 'script';
+}
+
+// Which kind of holder may hold which kind of item
+function canHold(holder, item) {
+  const holderKind = kindOf(holder);
+  const itemKind = kindOf(item);
+  return (holderKind === 'volume' && itemKind === 'script') || (holderKind === 'book' && itemKind === 'volume');
+}
+
+// Run `work(store, records)` with every record loaded, all inside ONE read-write transaction (all changes happen, or none).
+async function changeLibrary(work) {
+  const database = await openDatabase();
+
+  return new Promise(function (resolve, reject) {
+    const transaction = database.transaction(STORE_NAME, 'readwrite');
+    const store = transaction.objectStore(STORE_NAME);
+    const request = store.getAll();
+    let result = null;
+
+    request.onsuccess = function () {
+      result = work(store, request.result);
+    };
+    transaction.oncomplete = function () { resolve(result); };
+    transaction.onerror = function () { reject(transaction.error); };
+    transaction.onabort = function () { reject(transaction.error); };
+  });
+}
+
+function nextOrder(records, parentId) {
+  let highest = 0;
+  records.forEach(function (record) {
+    if (!record.deleted && (record.parentId || null) === parentId && Number.isFinite(record.order) && record.order > highest) {
+      highest = record.order;
+    }
+  });
+  return highest + 1;
+}
+
+// Make a new volume or book. Gives back the new record.
+export function createContainer(kind, title, parentId) {
+  return changeLibrary(function (store, records) {
+    const now = Date.now();
+    const parent = parentId ? records.find(function (record) { return record.id === parentId && !record.deleted; }) : null;
+    const container = {
+      id: crypto.randomUUID(),
+      title: String(title || '').trim().slice(0, 200),
+      body: '',
+      format: 'text',
+      kind: kind === 'book' ? 'book' : 'volume',
+      parentId: parent && canHold(parent, { kind: kind }) ? parent.id : null,
+      order: 0,
+      createdAt: now,
+      updatedAt: now,
+      deleted: false
+    };
+    container.order = nextOrder(records, container.parentId);
+    store.put(container);
+    return container;
+  });
+}
+
+// Put items inside a volume or book (parentId), or take them out (parentId = null). Gives back how many moved.
+export function moveItems(ids, parentId) {
+  return changeLibrary(function (store, records) {
+    const parent = parentId ? records.find(function (record) { return record.id === parentId && !record.deleted; }) : null;
+    if (parentId && !parent) {
+      return 0;
+    }
+    let order = parentId ? nextOrder(records, parentId) : 0;
+    let moved = 0;
+    ids.forEach(function (id) {
+      const item = records.find(function (record) { return record.id === id && !record.deleted; });
+      if (!item || (parent && !canHold(parent, item)) || kindOf(item) === 'book') {
+        return;                                                    // wrong kind of item for this holder: skipped
+      }
+      item.parentId = parent ? parent.id : null;
+      item.order = parent ? order++ : 0;
+      item.updatedAt = Date.now();
+      store.put(item);
+      moved += 1;
+    });
+    return moved;
+  });
+}
+
+// Move an item one place up (-1) or down (+1) among its neighbours
+export function shiftOrder(id, direction) {
+  return changeLibrary(function (store, records) {
+    const item = records.find(function (record) { return record.id === id; });
+    if (!item || !item.parentId) {
+      return false;
+    }
+    const siblings = records
+      .filter(function (record) { return !record.deleted && (record.parentId || null) === item.parentId; })
+      .sort(function (a, b) { return (a.order || 0) - (b.order || 0) || a.createdAt - b.createdAt; });
+    const at = siblings.findIndex(function (record) { return record.id === id; });
+    const swapWith = at + direction;
+    if (at === -1 || swapWith < 0 || swapWith >= siblings.length) {
+      return false;
+    }
+    const moved = siblings.splice(at, 1)[0];
+    siblings.splice(swapWith, 0, moved);                           // the new line-up...
+    siblings.forEach(function (record, index) {                    // ...written back as 1, 2, 3...
+      if (record.order !== index + 1) {
+        record.order = index + 1;
+        record.updatedAt = Date.now();
+        store.put(record);
+      }
+    });
+    return true;
+  });
+}
+
+// Everything inside a volume or book, however deep
+function descendantsOf(records, id) {
+  const found = [];
+  const queue = [id];
+  while (queue.length) {
+    const current = queue.shift();
+    records.forEach(function (record) {
+      if (record.parentId === current && !found.includes(record)) {
+        found.push(record);
+        queue.push(record.id);
+      }
+    });
+  }
+  return found;
+}
+
+// Move a volume or book to the trash. mode 'keep': what is inside stays (it becomes loose). mode 'all': everything inside goes to the trash with it.
+export function trashContainer(id, mode) {
+  return changeLibrary(function (store, records) {
+    const container = records.find(function (record) { return record.id === id; });
+    if (!container) {
+      return null;
+    }
+    const now = Date.now();
+    if (mode === 'all') {
+      descendantsOf(records, id).forEach(function (record) {
+        if (!record.deleted) {
+          record.deleted = true;
+          record.deletedAt = now;
+          record.updatedAt = now;
+          record.trashedWith = id;                                 // remembered, so restoring the container brings these back too
+          store.put(record);
+        }
+      });
+    } else {
+      records.forEach(function (record) {
+        if (record.parentId === id && !record.deleted) {
+          record.parentId = null;
+          record.order = 0;
+          record.updatedAt = now;
+          store.put(record);
+        }
+      });
+    }
+    container.deleted = true;
+    container.deletedAt = now;
+    container.updatedAt = now;
+    container.parentId = null;
+    store.put(container);
+    return container;
+  });
+}
+
+// Bring something back from the trash. A volume or book also brings back what went to the trash with it.
+export function restoreItem(id) {
+  return changeLibrary(function (store, records) {
+    const item = records.find(function (record) { return record.id === id; });
+    if (!item) {
+      return null;
+    }
+    const now = Date.now();
+    const holder = item.parentId ? records.find(function (record) { return record.id === item.parentId; }) : null;
+    if (item.parentId && (!holder || holder.deleted || !canHold(holder, item))) {
+      item.parentId = null;                                        // the volume it lived in is gone: it comes back on its own
+    }
+    item.deleted = false;
+    item.deletedAt = null;
+    item.updatedAt = now;
+    delete item.trashedWith;
+    store.put(item);
+    records.forEach(function (record) {
+      if (record.trashedWith === id) {
+        record.deleted = false;
+        record.deletedAt = null;
+        record.updatedAt = now;
+        delete record.trashedWith;
+        store.put(record);
+      }
+    });
+    return item;
+  });
+}
+
+// Delete for good: the words are erased and only a small empty marker stays (Version 2 sync needs it).
+export function purgeItem(id) {
+  return changeLibrary(function (store, records) {
+    const now = Date.now();
+    records.forEach(function (record) {
+      if (record.id === id || record.trashedWith === id) {
+        record.title = '';
+        record.body = '';
+        delete record.html;                                        // the formatted copy and the references go too
+        delete record.refs;
+        record.deleted = true;
+        record.purged = true;
+        record.updatedAt = now;
+        store.put(record);
+      }
+    });
+    return true;
   });
 }

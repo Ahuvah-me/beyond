@@ -69,6 +69,21 @@ function plural(count, one, many) {
   return count + ' ' + (count === 1 ? one : many);
 }
 
+// "12 scripts, 2 volumes and 1 book" for the live items, plus how many are in the trash
+function describeNotes(list) {
+  const live = list.filter(function (note) { return !note.purged && !note.deleted; });
+  const count = function (kind) { return live.filter(function (note) { return (note.kind || 'script') === kind; }).length; };
+  const parts = [plural(count('script'), 'script', 'scripts')];
+  if (count('volume') > 0) {
+    parts.push(plural(count('volume'), 'volume', 'volumes'));
+  }
+  if (count('book') > 0) {
+    parts.push(plural(count('book'), 'book', 'books'));
+  }
+  const trashed = list.filter(function (note) { return !note.purged && note.deleted; }).length;
+  return parts.join(', ') + (trashed ? ' (and ' + trashed + ' in the trash)' : '');
+}
+
 export function lastBackupText() {
   let when = null;
   try {
@@ -129,9 +144,7 @@ async function makeBackup() {
     } catch (error) {
       // storage blocked: the file is still saved
     }
-    const live = notes.filter(function (note) { return !note.purged && !note.deleted; }).length;
-    const trashed = notes.filter(function (note) { return !note.purged && note.deleted; }).length;
-    message = 'Backup saved to your downloads: ' + plural(live, 'note', 'notes') + (trashed ? ' (and ' + trashed + ' in the trash)' : '') + ', ' + plural(photos.length, 'photo', 'photos') + ', ' + plural(glossary.length, 'glossary word', 'glossary words') + ' (' + formatSize(blob.size) + ').';
+    message = 'Backup saved to your downloads: ' + describeNotes(notes) + ', ' + plural(photos.length, 'photo', 'photos') + ', ' + plural(glossary.length, 'glossary word', 'glossary words') + ' (' + formatSize(blob.size) + ').';
   } catch (error) {
     console.error('Backup failed:', error);
     message = "Couldn't make the backup. Your device storage may be full.";
@@ -153,9 +166,15 @@ function cleanNote(raw) {
     format: raw.format === 'html' ? 'html' : 'text',
     createdAt: number(raw.createdAt, 0),
     updatedAt: number(raw.updatedAt, 0),
-    deleted: raw.deleted === true
+    deleted: raw.deleted === true,
+    kind: raw.kind === 'volume' || raw.kind === 'book' ? raw.kind : 'script',      // what it is: a script, a volume or a book
+    parentId: typeof raw.parentId === 'string' && raw.parentId.length <= 100 ? raw.parentId : null,   // the volume or book that holds it
+    order: number(raw.order, 0)
   };
-    if (raw.refs && typeof raw.refs === 'object') {                   // the "only here" references of this note
+  if (typeof raw.trashedWith === 'string' && raw.trashedWith.length <= 100) {
+    note.trashedWith = raw.trashedWith;                             // went to the trash together with this book or volume
+  }
+  if (raw.refs && typeof raw.refs === 'object') {                   // the "only here" references of this note
     const refs = {};
     Object.keys(raw.refs).forEach(function (id) {
       if (/^[A-Za-z0-9-]{8,64}$/.test(id) && typeof raw.refs[id] === 'string') {
@@ -339,12 +358,10 @@ function render() {
   container.append(paragraph(lastBackupText(), 'option-group-hint backup-last'));
 
   if (pending) {
-    const live = pending.notes.filter(function (note) { return !note.purged && !note.deleted; }).length;
-    const trashed = pending.notes.filter(function (note) { return !note.purged && note.deleted; }).length;
     const box = document.createElement('div');
     box.className = 'backup-confirm';
     const when = pending.savedAt ? ' saved on ' + new Date(pending.savedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-    box.append(paragraph('This backup' + when + ' has ' + plural(live, 'note', 'notes') + (trashed ? ' (and ' + trashed + ' in the trash)' : '') + ', ' + plural(pending.photos.length, 'photo', 'photos') + ' and ' + plural(pending.glossary.length, 'glossary word', 'glossary words') + '.', 'backup-summary'));
+    box.append(paragraph('This backup' + when + ' has ' + describeNotes(pending.notes) + ', ' + plural(pending.photos.length, 'photo', 'photos') + ' and ' + plural(pending.glossary.length, 'glossary word', 'glossary words') + '.', 'backup-summary'));
     box.append(paragraph('Nothing on this device is deleted. Notes you do not have are added; if a note is in both, the newer edit is kept.', 'option-group-hint'));
 
     const label = document.createElement('label');
