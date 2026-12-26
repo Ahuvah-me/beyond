@@ -8,6 +8,8 @@
 import { listAllNotes, listImages, mergeNotes, mergeImages, listGlossary, mergeGlossary } from './storage.js';
 import { sanitizeHtml } from './editor.js';
 import { normaliseLayout } from './layout.js';
+import { normaliseProfile, getProfile, setProfile } from './profile.js';       // your profile and imprint
+import { getDaysData, setDaysData } from './mini-logo.js';                      // your writing days (for the mini logo)
 
 const FORMAT_NAME = 'beyond-backup';
 const FORMAT_VERSION = 1;
@@ -127,7 +129,9 @@ async function makeBackup() {
       settings: {
         atmosphere: readSetting(SETTING_KEYS.atmosphere),
         layout: readSetting(SETTING_KEYS.layout),
-        today: readSetting(SETTING_KEYS.today)
+        today: readSetting(SETTING_KEYS.today),
+        profile: getProfile(),                                       // name, title, email and imprint
+        days: getDaysData()                                          // the days you wrote on, and whether the quill logo is earned
       }
     };
     const blob = new Blob([JSON.stringify(file)], { type: 'application/json' });
@@ -291,6 +295,17 @@ async function restore() {
       }
       if (s.layout && typeof s.layout === 'object') {
         writeSetting(SETTING_KEYS.layout, normaliseLayout(s.layout));
+      }
+      // Profile: only fills an EMPTY profile (a new device). A profile you already have here is never overwritten.
+      const mine = getProfile();
+      if (s.profile && typeof s.profile === 'object' && !mine.name && !mine.title && !mine.email) {
+        setProfile(normaliseProfile(s.profile));
+      }
+      // Writing days: both lists are joined, so the logo you earned is never lost
+      if (s.days && typeof s.days === 'object') {
+        const have = getDaysData();
+        const theirs = Array.isArray(s.days.days) ? s.days.days : [];
+        setDaysData({ days: have.days.concat(theirs), earned: have.earned || s.days.earned === true });
       }
       const current = readSetting(SETTING_KEYS.today);
       if (s.today && s.today.day === new Date().toDateString() && Number.isFinite(s.today.words) && (!current || current.day !== s.today.day || s.today.words > current.words)) {

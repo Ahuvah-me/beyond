@@ -107,8 +107,7 @@ textarea {
   display: flex;
   flex-direction: column;           /* top row, search, tabs: top to bottom */
   gap: 0.75rem;
-  overflow-x: hidden;
-  overflow-y: auto;                 /* a long list scrolls inside the panel */
+   overflow: hidden;                 /* the panel never scrolls; only the list does */
 }
 
 .sidebar-top {
@@ -194,13 +193,20 @@ textarea {
 }
 
 .note-list {
-  list-style: none;                 /* remove the bullet dots */
+  list-style: none;
   margin: 0;
-  padding: 0;
+  padding: var(--flare) 0;          /* room for the curved shoulders of the first and last tab */
+  margin-block: calc(-1 * var(--flare));
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;                 /* only the list scrolls */
+  overscroll-behavior: contain;
+  scrollbar-width: none;
 }
+.note-list::-webkit-scrollbar { display: none; }
 
 /* Each tab is a real button, so the keyboard and screen readers can use it */
 .note-item {
@@ -1239,7 +1245,7 @@ textarea {
   }
 
   /* The Streak and Focus chips show only their icons, so the strip fits on one row */
-  #strip-streak span,
+  #strip-streak span:not(.strip-mark),
   #strip-focus span {
     display: none;
   }
@@ -1680,3 +1686,181 @@ textarea {
   .app.sidebar-closed .container-initial { display: block; font-size: 1rem; font-weight: bold; }
   .app.sidebar-closed .lib-script, .app.sidebar-closed .lib-script.is-selecting { padding-left: 0; }
 }
+/* ----------------------------------------------------------
+   Going inside a book or volume: the bar that shows where you are
+   ---------------------------------------------------------- */
+.folder-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-right: var(--tab-gap);
+  padding: 0.35rem 0.4rem;
+  border: 1px solid var(--line-colour);
+  border-radius: 12px;
+  background: var(--surface-background);
+}
+.folder-bar[hidden] { display: none; }
+.folder-back, .folder-menu {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.folder-back:hover, .folder-menu:hover, .folder-menu[aria-expanded="true"] { background: var(--active-background); }
+.folder-back:focus-visible, .folder-menu:focus-visible { outline: 2px solid var(--accent-colour); outline-offset: 1px; }
+.folder-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.folder-title { font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folder-title::before {
+  margin-right: 0.4rem;
+  padding: 0 0.4rem;
+  border: 1px solid var(--line-colour);
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: normal;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: 0.1em;
+  color: var(--soft-text-colour);
+}
+.folder-bar[data-kind="book"] .folder-title::before { content: "Book"; }
+.folder-bar[data-kind="volume"] .folder-title::before { content: "Volume"; }
+.folder-meta { font-size: 0.8rem; color: var(--soft-text-colour); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* A book or volume row now means "go inside": the arrow points right, and rows are not indented */
+.container-caret { transform: none; }
+.container-main[aria-expanded="true"] .container-caret { transform: none; }
+
+@media (min-width: 700px) {
+  .app.sidebar-closed .folder-text,
+  .app.sidebar-closed .folder-menu { display: none; }
+  .app.sidebar-closed .folder-bar { margin-right: var(--tab-gap); padding: 0; justify-content: center; border: 0; background: transparent; }
+  .app.sidebar-closed .folder-back { width: 2.5rem; height: 2.5rem; }
+}
+/* ----------------------------------------------------------
+   Step 9: profile row, logos, the handwritten imprint
+   ---------------------------------------------------------- */
+/* The profile row, above "Beyond" in the notes panel */
+.profile-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-right: var(--tab-gap);
+  padding: 0.3rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+.profile-row:hover { background: var(--active-background); }
+.profile-row:focus-visible { outline: 2px solid var(--accent-colour); outline-offset: 1px; }
+.profile-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  padding: 0.35rem;
+  border: 1px solid var(--line-colour);
+  border-radius: 999px;
+  background: var(--surface-background);
+  color: var(--text-colour);
+  box-sizing: border-box;
+}
+.profile-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.profile-name { font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-title { font-size: 0.8rem; color: var(--soft-text-colour); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The Beyond logo in the top strip, and the mini logo on the Streak chip */
+.strip-mark { flex: none; display: inline-block; width: 1.25rem; height: 1.25rem; color: inherit; }
+
+/* The imprint: part of the PAGE itself, like faint handwriting already on the paper, in the bottom-right corner.
+   It takes no room (the writing box runs all the way down) and sits BEHIND your words, so it can never push or cover them. */
+.imprint {
+  position: absolute;
+  right: 1.6rem;
+  bottom: 1.1rem;
+  z-index: 0;                       /* above the paper's picture, below the title and the writing */
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  max-width: calc(100% - 3.2rem);
+  color: var(--paper-soft-colour);
+  opacity: 0.5;
+  text-align: right;
+  transform: rotate(-2deg);         /* a hand-written slant */
+  transform-origin: bottom right;
+  pointer-events: none;
+  user-select: none;
+}
+.imprint[hidden] { display: none; }
+.imprint-words {
+  font-family: var(--imprint-font, cursive);
+  font-size: var(--imprint-size, 1.95rem);
+  line-height: 1.1;
+  color: var(--paper-soft-colour);
+  overflow-wrap: anywhere;
+}
+.imprint-name { font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; overflow-wrap: anywhere; }
+.imprint-words[hidden], .imprint-name[hidden] { display: none; }
+.note-title, .note-body { position: relative; z-index: 1; }   /* your words always sit above the imprint */
+
+/* No scrollbar in the writing box: it still scrolls with the wheel, touch and keys */
+.note-body { scrollbar-width: none; -ms-overflow-style: none; }
+.note-body::-webkit-scrollbar { display: none; }
+
+/* The Profile box */
+.profile-dialog { max-height: 90vh; overflow-y: auto; }
+.profile-field { display: block; margin: 0 0 0.8rem; }
+.profile-label { display: block; font-size: 0.9rem; color: var(--soft-text-colour); }
+.profile-hint { display: block; margin-top: 0.25rem; font-size: 0.78rem; color: var(--soft-text-colour); }
+.profile-group { margin: 0.4rem 0 1rem; padding: 0.7rem 0.8rem 0.8rem; border: 1px solid var(--line-colour); border-radius: 12px; }
+.profile-group legend { padding: 0 0.4rem; font-size: 0.9rem; color: var(--soft-text-colour); }
+.profile-check { display: flex; align-items: center; gap: 0.4rem; margin: 0.3rem 0 0.6rem; cursor: pointer; }
+.profile-check input { width: 1.05rem; height: 1.05rem; accent-color: var(--accent-colour); }
+.profile-sizes { display: flex; gap: 0.4rem; margin: 0.2rem 0 0.8rem; flex-wrap: wrap; }
+.profile-size { flex: 1 1 auto; }
+.profile-fonts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; max-height: 14rem; overflow-y: auto; padding: 0.2rem; margin-top: 0.3rem; }
+.profile-font {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--line-colour);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-colour);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+.profile-font:hover { background: var(--active-background); }
+.profile-font.is-selected { border-color: var(--accent-colour); box-shadow: inset 0 0 0 1px var(--accent-colour); }
+.profile-font:focus-visible { outline: 2px solid var(--accent-colour); outline-offset: 1px; }
+.profile-font-sample { font-size: 1.4rem; line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-font-name { font-size: 0.72rem; color: var(--soft-text-colour); }
+.profile-logo { display: flex; align-items: center; gap: 0.8rem; margin-top: 0.3rem; padding: 0.6rem 0.8rem; border: 1px solid var(--line-colour); border-radius: 12px; }
+.profile-logo-mark { flex: none; width: 3rem; height: 3rem; color: var(--text-colour); }
+.profile-logo-text { margin: 0; font-size: 0.85rem; color: var(--soft-text-colour); }
+
+/* The slim rail: only the round mini logo shows */
+@media (min-width: 700px) {
+  .app.sidebar-closed .profile-text { display: none; }
+  .app.sidebar-closed .profile-row { justify-content: center; padding: 0; margin-right: var(--tab-gap); border: 0; }
+}
+
+.profile-size.is-selected { border-color: var(--accent-colour); box-shadow: 0 0 0 2px var(--accent-colour); }

@@ -34,6 +34,10 @@
     }
   </script>
   <link rel="stylesheet" href="style.css">
+  <!-- The handwriting fonts for the page imprint (stored inside this file, so they work offline) -->
+  <link rel="stylesheet" href="handwriting.css">
+  <!-- The little picture in the browser tab: the Beyond quill and ink drop -->
+  <link rel="icon" type="image/svg+xml" id="tab-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f6efe2'/%3E%3Cpath d='M10.2 21.4C10.6 13.4 16.8 6.2 28.6 3.6C28.2 13 21.6 20.4 10.2 21.4Z' fill='none' stroke='%233b2f22' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='M10.2 21.4C14.8 16.4 20.2 10.6 25.6 6.2' fill='none' stroke='%233b2f22' stroke-width='1.6' stroke-linecap='round'/%3E%3Cpath d='M10.2 21.4L7.4 24.2' stroke='%233b2f22' stroke-width='1.8' stroke-linecap='round'/%3E%3Cpath d='M9 28.8C7.3 28.8 6.1 27.6 6.1 26.1C6.1 24.7 7.7 23.1 9 21.5C10.3 23.1 11.9 24.7 11.9 26.1C11.9 27.6 10.7 28.8 9 28.8Z' fill='%238a5a22'/%3E%3C/svg%3E">
 </head>
 <body>
   <!-- .app is the one big container. JavaScript adds or removes the class "sidebar-closed" on it. -->
@@ -41,6 +45,14 @@
 
     <!-- ASIDE: the notes, shown like Chrome's vertical tabs. Each note is a tab; the open note joins the page with curved shoulders. -->
     <aside class="sidebar" id="sidebar" aria-label="Your notes">
+      <!-- YOUR PROFILE: your mini logo, name and title, above the app name. Opens the Profile box (profile.js). -->
+      <button type="button" class="profile-row" id="profile-button" aria-haspopup="dialog" title="Your profile">
+        <span class="profile-avatar mini-mark" aria-hidden="true"></span>
+        <span class="profile-text">
+          <span class="profile-name" id="profile-name">Add your name</span>
+          <span class="profile-title" id="profile-title">Your profile</span>
+        </span>
+      </button>
       <div class="sidebar-top">
         <!-- The collapse arrow lives INSIDE the aside. When the aside is closed, the slim tab on the left edge brings it back. -->
         <button type="button" class="aside-collapse" id="sidebar-toggle" aria-controls="sidebar" aria-expanded="true" aria-label="Hide notes panel" title="Hide notes">
@@ -49,7 +61,7 @@
           </svg>
         </button>
         <h1 class="app-name">Beyond</h1>
-      <button type="button" class="new-note" id="new-note" aria-label="New script, volume or book" aria-haspopup="menu" aria-expanded="false" title="New script, volume or book"><span class="new-note-plus" aria-hidden="true">+</span><span class="new-note-label">New</span><span class="new-note-caret" aria-hidden="true">▾</span></button>
+        <button type="button" class="new-note" id="new-note" aria-label="New script, volume or book" aria-haspopup="menu" aria-expanded="false" title="New script, volume or book"><span class="new-note-plus" aria-hidden="true">+</span><span class="new-note-label">New</span><span class="new-note-caret" aria-hidden="true">▾</span></button>
       </div>
 
       <input type="search" class="search" id="search" placeholder="Search your writing" aria-label="Search your writing" autocomplete="off">
@@ -83,9 +95,8 @@
       <header class="topbar" id="topbar">
         <div class="topbar-tools" id="strip" aria-label="Writing tools">
           <button type="button" class="strip-chip" id="strip-streak" title="Streak (coming soon)" aria-label="Streak (coming soon)">
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
-              <path d="M12 3c1 3 4 5 4 9a4 4 0 0 1-8 0c0-1.5.6-2.5 1.5-3.5C10 10 11 9 11 7c0-1.7.5-3 1-4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path>
-            </svg>
+            <!-- Your mini logo: a quill in an ink pot at first, the Beyond quill once earned (mini-logo.js) -->
+            <span class="strip-mark mini-mark" aria-hidden="true"></span>
             <span>Streak</span>
           </button>
           <button type="button" class="strip-chip" id="strip-sprint" aria-pressed="false" title="Start or stop a writing sprint">
@@ -140,9 +151,14 @@
         </div>
       </section>
 
-            <section class="editor" aria-label="Writing area">
+      <section class="editor" aria-label="Writing area">
         <input id="note-title" class="note-title" type="text" placeholder="Title your thoughts" aria-label="Title" autocomplete="off">
         <div id="note-body" class="note-body" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Your writing" data-placeholder="Engage your mind" data-empty="true" spellcheck="true"></div>
+        <!-- THE IMPRINT: handwriting in the bottom-right corner of the page (profile.js fills it in) -->
+        <div class="imprint" id="imprint" hidden>
+          <span class="imprint-words" id="imprint-words"></span>
+          <span class="imprint-name" id="imprint-name"></span>
+        </div>
       </section>
 
       <!-- THE ONE BOTTOM STRIP: words today with the goal bar on the left; save status and Delete on the right. -->

@@ -5,7 +5,7 @@ import './autoclose.js';                                        // closes bracke
 import { getPlaceRefs } from './refs.js';                        // references on words
 import { parseQuery, noteMatches, findRanges, makeSnippet, appendHighlighted, showMatchesIn, clearMatchHighlight } from './search.js';   // searching
 import { createNote, saveNote, getNote, getLatestNote, requestPersistentStorage, trashNote, restoreItem, purgeItem, listTrash, listLibrary } from './storage.js';
-import { initLibrary, wireList, setRecords, renderTree, decorateScriptItem, openNewMenu, requestReveal, nextOrderIn, pathOf, kindOf, isSelecting, toggleSelect, setToolsVisible } from './library.js';   // books, volumes and scripts
+import { initLibrary, wireList, setRecords, renderTree, decorateScriptItem, openNewMenu, requestReveal, nextOrderIn, pathOf, kindOf, isSelecting, toggleSelect, setToolsVisible, setBrowsing } from './library.js';   // books, volumes and scripts
 // Bring in the atmosphere tools, and apply the saved atmosphere straight away
 import { startAtmosphere } from './apply-atmosphere.js';
 startAtmosphere();
@@ -14,6 +14,8 @@ startLayout();                                                    // apply the s
 import './today.js';                                              // counts the words written today
 import './prompt-bar.js';                                          // the writing prompt above the paper
 import './strip.js';                                               // the strip above the prompt
+import './mini-logo.js';                                           // which little quill drawing is your mini logo
+import './profile.js';                                             // your profile, and the handwritten imprint on the page
 // Load the atmosphere picker (it sets itself up when it loads)
 import './atmosphere-picker.js';                                                // runs as soon as this file loads
 
@@ -358,6 +360,7 @@ async function renderNoteList() {
       ? 'No notes match what you typed.'
       : 'Nothing here yet. Start writing.';
     announceResults(notes.length);
+    setBrowsing(!searching);                           // the folder bar (where you are) steps aside while searching
 
     noteListElement.textContent = '';                  // empty the list before rebuilding it
     listEmptyElement.hidden = searching ? notes.length > 0 : records.length > 0;
@@ -738,7 +741,7 @@ initLibrary({
   startNewScript: startNewNote,
   flush: saveNow,
   changed: afterLibraryChange,
-  currentId: function () { return currentNote ? currentNote.id : null; }
+  currentParentId: function () { return currentNote ? currentNote.parentId || null : null; }   // the volume that holds the open script
 });
 wireList(noteListElement);
 

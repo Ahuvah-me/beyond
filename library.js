@@ -4,41 +4,25 @@
 //        a VOLUME is a collection of related scripts.   a BOOK is a collection of volumes.
 // RULES: Book > Volume > Script. A script or a volume may also stand on its own (loose). A book never goes inside anything.
 // WHERE THE DATA LIVES: in the same database store as the notes (storage.js). Every record has a "kind" and a "parentId".
-// This file draws the tree and runs the actions. app.js gives it a few helper functions when it starts (see initLibrary).
+// HOW THE LIST WORKS (like folders): the aside shows ONE level at a time. At the top you see your books, loose volumes and loose scripts.
+// Tap a book and the aside shows only the volumes inside it; tap a volume and it shows only its scripts. A bar under the search box
+// shows where you are, with a back arrow. This file draws that and runs the actions. app.js gives it a few helpers (see initLibrary).
 
 import { createContainer, moveItems, shiftOrder, trashContainer, saveNote } from './storage.js';
 import { countWords } from './today.js';
-
-const EXPANDED_KEY = 'beyond-expanded';                              // which volumes and books are open in the list (kept in this browser)
 
 let hooks = null;                                                    // functions from app.js: { refresh, startNewScript, flush, changed, openNote }
 let records = [];                                                    // everything in the last drawing of the list (not in the trash)
 let byId = new Map();
 let selecting = false;                                               // "Select" mode: tick several rows
 const selected = new Set();
-let revealNext = false;                                              // open the volume and book that hold the open script, next time
+let revealNext = false;                                              // go into the volume that holds the open script, next time
+let folderId = null;                                                 // the book or volume the aside is showing the inside of (null = the top level)
+let browsing = true;                                                 // false while searching or looking at the trash (the folder bar hides)
 
 // ---- 1. Small helpers ----
 export function kindOf(record) {
   return record.kind === 'volume' || record.kind === 'book' ? record.kind : 'script';
-}
-
-function loadExpanded() {
-  try {
-    const list = JSON.parse(localStorage.getItem(EXPANDED_KEY) || '[]');
-    return new Set(Array.isArray(list) ? list : []);
-  } catch (error) {
-    return new Set();
-  }
-}
-const expanded = loadExpanded();
-
-function saveExpanded() {
-  try {
-    localStorage.setItem(EXPANDED_KEY, JSON.stringify(Array.from(expanded)));
-  } catch (error) {
-    // storage blocked: the list still works, it just forgets what was open
-  }
 }
 
 function plural(count, one, many) {
@@ -109,17 +93,15 @@ export function setRecords(list) {
   byId = new Map(list.map(function (record) { return [record.id, record]; }));
   // Drop selections for things that no longer exist
   Array.from(selected).forEach(function (id) { if (!byId.has(id)) { selected.delete(id); } });
-  if (revealNext && hooks && hooks.currentId) {
+  if (revealNext && hooks && hooks.currentParentId) {
     revealNext = false;
-    let holder = byId.get(hooks.currentId());
-    holder = holder ? holderOf(holder) : null;
-    let guard = 0;
-    while (holder && guard++ < 5) {
-      expanded.add(holder.id);                                       // open every volume and book above the open script
-      holder = holderOf(holder);
-    }
-    saveExpanded();
+    const holder = byId.get(hooks.currentParentId());
+    folderId = holder && kindOf(holder) !== 'script' ? holder.id : null;   // show the inside of the volume that holds the open script
   }
+  if (folderId && !byId.has(folderId)) {
+    folderId = null;                                                 // the book or volume you were in is gone (trashed): back to the top
+  }
+  updateFolderBar();
   updateSelectBar();
 }
 
@@ -127,8 +109,8 @@ export function requestReveal() {
   revealNext = true;
 }
 
-// ---- 3. Drawing the tree ----
-// The roots: books first, then loose volumes, then loose scripts (newest edit first)
+// ---- 3. Drawing one level of the tree ----
+// The top level: books first, then loose volumes, then loose scripts (newest edit first)
 function rootsInOrder() {
   const roots = records.filter(function (record) { return !holderOf(record); });
   const books = roots.filter(function (r) { return kindOf(r) === 'book'; }).sort(byOrder);
@@ -138,41 +120,33 @@ function rootsInOrder() {
 }
 
 export function renderTree(listElement, makeScriptItem) {
-  function build(record, depth) {
-    if (kindOf(record) === 'script') {
-      const item = makeScriptItem(record, { depth: depth });
-      item.style.setProperty('--depth', String(depth));
-      return item;
-    }
-    return buildContainer(record, depth, build);
+  const shown = folderId ? childrenOf(folderId) : rootsInOrder();
+  if (folderId && shown.length === 0) {
+    const empty = document.createElement('li');
+    empty.className = 'lib-empty';
+    empty.textContent = kindOf(byId.get(folderId)) === 'book' ? 'No volumes yet. Use New to add one.' : 'No scripts yet. Use New to add one.';
+    listElement.appendChild(empty);
   }
-  rootsInOrder().forEach(function (record) {
-    listElement.appendChild(build(record, 0));
+  shown.forEach(function (record) {
+    listElement.appendChild(kindOf(record) === 'script' ? makeScriptItem(record, { depth: 0 }) : buildContainer(record));
   });
 }
 
-function buildContainer(record, depth, build) {
+// A book or volume row: tapping it goes INSIDE it
+function buildContainer(record) {
   const kind = kindOf(record);
-  const open = expanded.has(record.id);
   const item = document.createElement('li');
   item.className = 'lib-item lib-' + kind;
-  item.style.setProperty('--depth', String(depth));
 
   const main = document.createElement('button');
   main.type = 'button';
   main.className = 'container-main';
   main.dataset.containerId = record.id;
-  main.setAttribute('aria-expanded', open ? 'true' : 'false');
   main.title = titleOf(record);
 
-  const caret = document.createElement('span');
+  const caret = document.createElement('span');                      // a small arrow pointing right: "go inside"
   caret.className = 'container-caret';
   caret.setAttribute('aria-hidden', 'true');
-
-  const badge = document.createElement('span');
-  badge.className = 'container-badge';
-  badge.textContent = kind === 'book' ? 'Book' : 'Volume';
-  badge.setAttribute('aria-hidden', 'true');
 
   const initial = document.createElement('span');                    // the one-letter label the slim rail shows
   initial.className = 'note-item-initial container-initial';
@@ -185,13 +159,9 @@ function buildContainer(record, depth, build) {
 
   const meta = document.createElement('span');
   meta.className = 'container-meta';
-  const scripts = descendantScripts(record.id);
-  const words = scripts.reduce(function (sum, script) { return sum + countWords(script.body); }, 0);
-  meta.textContent = kind === 'book'
-    ? plural(childrenOf(record.id).length, 'volume', 'volumes') + ' \u00B7 ' + plural(scripts.length, 'script', 'scripts') + ' \u00B7 ' + words.toLocaleString() + ' words'
-    : plural(scripts.length, 'script', 'scripts') + ' \u00B7 ' + words.toLocaleString() + ' words';
+  meta.textContent = describeContainer(record);
 
-  main.append(caret, initial, badge, title, meta);
+  main.append(caret, initial, title, meta);
   item.appendChild(main);
 
   const menu = document.createElement('button');
@@ -206,22 +176,16 @@ function buildContainer(record, depth, build) {
   if (selecting && kind === 'volume') {
     addCheckbox(item, record);
   }
-
-  if (open) {
-    const list = document.createElement('ul');
-    list.className = 'lib-children';
-    const kids = childrenOf(record.id);
-    if (kids.length === 0) {
-      const empty = document.createElement('li');
-      empty.className = 'lib-empty';
-      empty.style.setProperty('--depth', String(depth + 1));
-      empty.textContent = kind === 'book' ? 'No volumes yet. Use \u22EF to add one.' : 'No scripts yet. Use \u22EF to add one.';
-      list.appendChild(empty);
-    }
-    kids.forEach(function (child) { list.appendChild(build(child, depth + 1)); });
-    item.appendChild(list);
-  }
   return item;
+}
+
+// "3 volumes · 7 scripts · 1,203 words" for a book, "5 scripts · 1,203 words" for a volume
+function describeContainer(record) {
+  const scripts = descendantScripts(record.id);
+  const words = scripts.reduce(function (sum, script) { return sum + countWords(script.body); }, 0);
+  return kindOf(record) === 'book'
+    ? plural(childrenOf(record.id).length, 'volume', 'volumes') + ' \u00B7 ' + plural(scripts.length, 'script', 'scripts') + ' \u00B7 ' + words.toLocaleString() + ' words'
+    : plural(scripts.length, 'script', 'scripts') + ' \u00B7 ' + words.toLocaleString() + ' words';
 }
 
 function addCheckbox(item, record) {
@@ -252,6 +216,81 @@ export function decorateScriptItem(item, note) {
   if (selecting) {
     addCheckbox(item, note);
   }
+}
+
+// ---- 3b. Going into a book or volume, and back out ----
+function goTo(id) {
+  folderId = id;
+  updateFolderBar();
+  hooks.refresh();
+  const list = document.getElementById('note-list');
+  if (list) {
+    list.scrollTop = 0;                                              // start at the top of the new level
+  }
+}
+
+let folderBar = null;
+let folderTitle = null;
+let folderMeta = null;
+let folderMenu = null;
+
+function buildFolderBar() {
+  folderBar = document.createElement('div');
+  folderBar.className = 'folder-bar';
+  folderBar.hidden = true;
+
+  const back = document.createElement('button');
+  back.type = 'button';
+  back.className = 'folder-back';
+  back.id = 'folder-back';
+  back.setAttribute('aria-label', 'Back');
+  back.title = 'Back';
+  back.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
+  back.addEventListener('click', function () {
+    const here = folderId ? byId.get(folderId) : null;
+    const up = here ? holderOf(here) : null;
+    goTo(up ? up.id : null);
+  });
+
+  const text = document.createElement('div');
+  text.className = 'folder-text';
+  folderTitle = document.createElement('span');
+  folderTitle.className = 'folder-title';
+  folderMeta = document.createElement('span');
+  folderMeta.className = 'folder-meta';
+  text.append(folderTitle, folderMeta);
+
+  folderMenu = document.createElement('button');
+  folderMenu.type = 'button';
+  folderMenu.className = 'folder-menu';
+  folderMenu.setAttribute('aria-haspopup', 'menu');
+  folderMenu.setAttribute('aria-label', 'Options for this folder');
+  folderMenu.textContent = '\u22EF';
+  folderMenu.addEventListener('click', function () {
+    const here = folderId ? byId.get(folderId) : null;
+    if (here) {
+      menuForRecord(folderMenu, here);
+    }
+  });
+
+  folderBar.append(back, text, folderMenu);
+  document.getElementById('search').insertAdjacentElement('afterend', folderBar);
+}
+
+function updateFolderBar() {
+  if (!folderBar) {
+    return;
+  }
+  const here = folderId ? byId.get(folderId) : null;
+  folderBar.hidden = !(here && browsing);
+  if (!here) {
+    return;
+  }
+  const up = holderOf(here);
+  folderBar.dataset.kind = kindOf(here);
+  folderTitle.textContent = titleOf(here);
+  folderMeta.textContent = (up ? titleOf(up) + ' \u203A ' : '') + describeContainer(here);
+  folderBar.querySelector('.folder-back').title = up ? 'Back to ' + titleOf(up) : 'Back to all notes';
 }
 
 // ---- 4. Menus and question boxes ----
@@ -438,18 +477,12 @@ async function makeContainer(kind, parentId) {
   }
   await hooks.flush();
   const made = await createContainer(kind, name, parentId || null);
-  expanded.add(made.id);
-  if (parentId) {
-    expanded.add(parentId);
-  }
-  saveExpanded();
   await changed();
   return made;
 }
 
 async function addScriptTo(volumeId) {
-  expanded.add(volumeId);
-  saveExpanded();
+  folderId = volumeId;                                               // go into the volume so the new script appears there
   await hooks.startNewScript(volumeId);
 }
 
@@ -490,8 +523,6 @@ async function chooseHolder(ids, holderKind) {
   }
   await hooks.flush();
   await moveItems(ids, targetId);
-  expanded.add(targetId);
-  saveExpanded();
   await changed();
   return true;
 }
@@ -535,17 +566,34 @@ async function deleteContainer(record) {
     mode = answer.value;
   }
   await hooks.flush();
+  if (folderId === record.id) {
+    const up = holderOf(record);
+    folderId = up ? up.id : null;                                    // you are inside it: step out to where it was
+  }
   await trashContainer(record.id, mode);
   await changed();
 }
 
 // ---- 6. The "New" menu and the row menus ----
 export function openNewMenu(anchor) {
-  showMenu(anchor, [
-    { label: 'New script', run: function () { return hooks.startNewScript(null); } },
-    { label: 'New volume', run: function () { return makeContainer('volume', null); } },
-    { label: 'New book', run: function () { return makeContainer('book', null); } }
-  ]);
+  const here = folderId && browsing ? byId.get(folderId) : null;
+  if (here && kindOf(here) === 'volume') {                           // inside a volume: new scripts go in it
+    showMenu(anchor, [
+      { label: 'New script here', run: function () { return addScriptTo(here.id); } },
+      { label: 'Back to all notes', run: function () { goTo(null); } }
+    ]);
+  } else if (here) {                                                 // inside a book: new volumes go in it
+    showMenu(anchor, [
+      { label: 'New volume here', run: function () { return makeContainer('volume', here.id); } },
+      { label: 'Back to all notes', run: function () { goTo(null); } }
+    ]);
+  } else {
+    showMenu(anchor, [
+      { label: 'New script', run: function () { return hooks.startNewScript(null); } },
+      { label: 'New volume', run: function () { return makeContainer('volume', null); } },
+      { label: 'New book', run: function () { return makeContainer('book', null); } }
+    ]);
+  }
 }
 
 function menuForRecord(anchor, record) {
@@ -682,6 +730,8 @@ async function finishSelection(promise) {
 
 // The trash view hides the Select tools (they only make sense for your scripts)
 export function setToolsVisible(visible) {
+  browsing = visible;
+  updateFolderBar();
   if (tools) {
     tools.hidden = !visible;
   }
@@ -698,7 +748,16 @@ export function setToolsVisible(visible) {
 }
 
 // ---- 8. One listener on the list for everything this file adds ----
+// While searching, the list is flat (every match, with its path), so the folder bar steps aside
+export function setBrowsing(isBrowsing) {
+  if (browsing !== isBrowsing) {
+    browsing = isBrowsing;
+    updateFolderBar();
+  }
+}
+
 export function wireList(listElement) {
+  buildFolderBar();
   buildTools();
   listElement.addEventListener('click', function (event) {
     const menuButton = event.target.closest('.row-menu');
@@ -724,13 +783,7 @@ export function wireList(listElement) {
         toggleSelect(id);
         return;
       }
-      if (expanded.has(id)) {
-        expanded.delete(id);
-      } else {
-        expanded.add(id);
-      }
-      saveExpanded();
-      hooks.refresh();
+      goTo(id);                                                      // go inside: the aside shows only its contents
     }
   }, true);                                                          // "true": runs before app.js's own click listener on the list
 }
