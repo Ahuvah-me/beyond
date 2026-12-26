@@ -38,7 +38,7 @@ export const DEFAULT_PROFILE = {
   name: '',
   title: '',
   email: '',
-  imprint: { on: true, text: DEFAULT_WORDS, showName: true, font: 'great-vibes', size: 'm' }
+  imprint: { on: true, text: DEFAULT_WORDS, showName: true, showTitle: true, font: 'great-vibes', size: 'm' }
 };
 
 // ---- 1. Keeping the profile safe: whatever was saved or restored is cleaned before use ----
@@ -58,6 +58,7 @@ export function normaliseProfile(raw) {
       on: imprint.on !== false,
       text: typeof imprint.text === 'string' ? text(imprint.text, 60) : DEFAULT_WORDS,   // an empty text is allowed: it hides the words
       showName: imprint.showName !== false,
+      showTitle: imprint.showTitle !== undefined ? imprint.showTitle !== false : imprint.showName !== false,   // older saves had one switch for both
       font: fontIds.includes(imprint.font) ? imprint.font : DEFAULT_PROFILE.imprint.font,
       size: SIZES[imprint.size] ? imprint.size : 'm'
     }
@@ -101,15 +102,16 @@ function fontFamily(id) {
   return "'" + font.name + "', 'Snell Roundhand', cursive";
 }
 
+// The small line under the words: your name, your title, or both (each has its own switch)
 function nameLine(p) {
-  return [p.name, p.title].filter(Boolean).join(' \u00B7 ');
+  return [p.imprint.showName ? p.name : '', p.imprint.showTitle ? p.title : ''].filter(Boolean).join(' \u00B7 ');
 }
 
 function draw() {
   rowName.textContent = profile.name || 'Add your name';
   rowTitle.textContent = profile.title || 'Your profile';
   const words = profile.imprint.text;
-  const line = profile.imprint.showName ? nameLine(profile) : '';
+  const line = nameLine(profile);
   imprintWords.textContent = words;                                 // textContent: your words are shown as plain text, never as code
   imprintName.textContent = line;
   imprintWords.hidden = words === '';
@@ -196,8 +198,9 @@ function buildDialog() {
   group.appendChild(legend);
   const on = checkbox('Show the imprint', profile.imprint.on);
   const wordsInput = textInput('text', DEFAULT_WORDS, 60, profile.imprint.text);
-  const showName = checkbox('Show my name and title under it', profile.imprint.showName);
-  group.append(on.label, field('Words (leave empty to show only your name)', wordsInput), showName.label);
+  const showName = checkbox('Show my name under it', profile.imprint.showName);
+  const showTitle = checkbox('Show my title under it', profile.imprint.showTitle);
+  group.append(on.label, field('Words (leave empty to show only your name or title)', wordsInput), showName.label, showTitle.label);
 
   const sizeRow = document.createElement('div');
   sizeRow.className = 'profile-sizes';
@@ -266,7 +269,7 @@ function buildDialog() {
   dialog.appendChild(form);
   document.body.appendChild(dialog);
 
-  controls = { nameInput, titleInput, emailInput, emailProblem, on, wordsInput, showName, sizeButtons, fontButtons, logoMark, logoText };
+  controls = { nameInput, titleInput, emailInput, emailProblem, on, wordsInput, showName, showTitle, sizeButtons, fontButtons, logoMark, logoText };
 
   function change(part) {
     setProfile(Object.assign({}, profile, { imprint: Object.assign({}, profile.imprint, part) }));   // part = { size } or { font }
@@ -285,6 +288,7 @@ function buildDialog() {
   });
   on.box.addEventListener('change', function () { setProfile(Object.assign({}, profile, { imprint: Object.assign({}, profile.imprint, { on: on.box.checked }) })); });
   showName.box.addEventListener('change', function () { setProfile(Object.assign({}, profile, { imprint: Object.assign({}, profile.imprint, { showName: showName.box.checked }) })); });
+  showTitle.box.addEventListener('change', function () { setProfile(Object.assign({}, profile, { imprint: Object.assign({}, profile.imprint, { showTitle: showTitle.box.checked }) })); });
   wordsInput.addEventListener('input', function () { setProfile(Object.assign({}, profile, { imprint: Object.assign({}, profile.imprint, { text: wordsInput.value }) })); refreshControls(true); });
   dialog.addEventListener('close', function () { document.getElementById('profile-button').focus(); });
 }
@@ -328,6 +332,7 @@ function openProfile() {
   controls.on.box.checked = profile.imprint.on;
   controls.wordsInput.value = profile.imprint.text;
   controls.showName.box.checked = profile.imprint.showName;
+  controls.showTitle.box.checked = profile.imprint.showTitle;
   refreshControls();
   dialog.showModal();
   controls.nameInput.focus();
@@ -336,5 +341,77 @@ function openProfile() {
 document.getElementById('profile-button').addEventListener('click', openProfile);
 document.addEventListener('beyond:mark', function () { refreshControls(); });
 
+// ---- 4. When your writing reaches the imprint, the imprint fades away (like a placeholder), and comes back when the corner is clear ----
+const writingBox = document.getElementById('note-body');
+let coverQueued = false;
+
+function scheduleCoverCheck() {
+  if (coverQueued) {
+    return;
+  }
+  coverQueued = true;
+  requestAnimationFrame(function () {                               // at most once per screen refresh
+    coverQueued = false;
+    updateCover();
+  });
+}
+
+function updateCover() {
+  if (imprint.hidden) {
+    imprint.classList.remove('is-covered');
+    return;
+  }
+  const box = imprint.getBoundingClientRect();
+  const left = box.left - 6, right = box.right + 6, top = box.top - 4, bottom = box.bottom + 4;   // a little margin around it
+  const range = document.createRange();
+  let covered = false;
+
+  function textHits(node) {                                         // does any line of this text sit over the imprint?
+    range.selectNodeContents(node);
+    const rects = range.getClientRects();
+    for (let i = 0; i < rects.length; i++) {
+      const r = rects[i];
+      if (r.width > 0 && r.height > 0 && r.right > left && r.left < right && r.bottom > top && r.top < bottom) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function walk(node) {
+    if (covered) {
+      return;
+    }
+    if (node.nodeType === 3) {                                      // a piece of text
+      if (node.nodeValue.trim() !== '' && textHits(node)) {
+        covered = true;
+      }
+    } else if (node.nodeType === 1) {                               // an element: skip it quickly unless it is level with the imprint
+      const r = node.getBoundingClientRect();
+      if (r.bottom >= top && r.top <= bottom) {
+        node.childNodes.forEach(walk);
+      }
+    }
+  }
+  writingBox.childNodes.forEach(walk);
+  imprint.classList.toggle('is-covered', covered);
+}
+
+writingBox.addEventListener('input', scheduleCoverCheck);
+writingBox.addEventListener('scroll', scheduleCoverCheck, { passive: true });
+window.addEventListener('resize', scheduleCoverCheck);
+['beyond:note-shown', 'beyond:profile', 'beyond:atmosphere', 'beyond:layout'].forEach(function (name) {
+  document.addEventListener(name, scheduleCoverCheck);
+});
+if (typeof ResizeObserver === 'function') {
+  const watcher = new ResizeObserver(scheduleCoverCheck);           // the paper or the imprint changed size (font loaded, window resized)
+  watcher.observe(writingBox);
+  watcher.observe(imprint);
+}
+if (document.fonts && document.fonts.addEventListener) {
+  document.fonts.addEventListener('loadingdone', scheduleCoverCheck);
+}
+
 draw();
 repaintMarks();
+scheduleCoverCheck();
