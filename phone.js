@@ -13,6 +13,7 @@
 //       DOUBLE TAP  hides or shows the menus (top bar, pill and tabs)
 //       LONG PRESS  goes full screen (focus mode); a long press again comes back
 //       On your words a long press and a double tap keep doing what the phone normally does (select a word).
+//       The title in the top bar does the same double tap and long press, so a full page (no blank space) still has a way.
 
 import { openNewMenu } from './library.js';
 import { listLibrary } from './storage.js';
@@ -301,59 +302,104 @@ function putCursor() {
   body.scrollTop = empty ? 0 : body.scrollHeight;
 }
 
-let press = null;                                                  // a finger held down on blank space
-let lastTap = { time: 0, x: 0, y: 0 };
-let suppressClick = false;
+// One small helper gives an element tap / double-tap / long-press using real touch events.
+// (A phone treats a long press and a double tap on text as "select a word", and may cancel the touch to do it,
+//  so we handle the touch ourselves, and only where it is safe: blank space, and the title in the top bar.)
+let lastTouchTime = 0;
+function gestures(element, options) {
+  let touch = null;                                                // the finger that is down right now
+  let longFired = false;
+  let last = { time: 0, x: 0, y: 0 };
 
-editor.addEventListener('pointerdown', function (event) {
-  suppressClick = false;                                           // a new touch starts fresh (a long press may end without any click)
-  if ((event.pointerType === 'mouse' && event.button !== 0) || !isBlank(event)) {
-    press = null;
-    return;
-  }
-  press = { x: event.clientX, y: event.clientY, id: event.pointerId, fired: false };
-  press.timer = setTimeout(function () {                           // held long enough: full screen
-    if (press) {
-      press.fired = true;
-      suppressClick = true;
-      if (root.dataset.focus === 'on') { leaveFocus(); } else if (phone.matches) { enterFocus(); }
+  function startLong() {
+    if (touch && !longFired) {
+      longFired = true;
+      clearTimeout(touch.timer);
+      options.onLong();
       if (navigator.vibrate) { navigator.vibrate(15); }
     }
-  }, 600);
-});
-editor.addEventListener('pointermove', function (event) {
-  if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10) {
-    clearTimeout(press.timer);
-    press = null;                                                  // it is a scroll or a drag, not a press
   }
-});
-['pointerup', 'pointercancel'].forEach(function (name) {
-  editor.addEventListener(name, function () {
-    if (press) { clearTimeout(press.timer); }
-    setTimeout(function () { press = null; }, 0);
+  element.addEventListener('touchstart', function (event) {
+    lastTouchTime = Date.now();
+    longFired = false;
+    if (event.touches.length !== 1 || !options.accept(event)) {
+      if (touch) { clearTimeout(touch.timer); }
+      touch = null;
+      return;
+    }
+    const point = event.touches[0];
+    touch = { x: point.clientX, y: point.clientY };
+    touch.timer = setTimeout(startLong, 420);                      // a little before the phone's own long press (about 500 ms)
+  }, { passive: true });
+  element.addEventListener('touchmove', function (event) {
+    if (touch && Math.hypot(event.touches[0].clientX - touch.x, event.touches[0].clientY - touch.y) > 10) {
+      clearTimeout(touch.timer);
+      touch = null;                                                // it is a scroll or a drag
+    }
+  }, { passive: true });
+  element.addEventListener('touchcancel', function () {
+    if (touch) { clearTimeout(touch.timer); }
+    touch = null;
+  }, { passive: true });
+  element.addEventListener('touchend', function (event) {
+    if (!touch) {
+      return;
+    }
+    clearTimeout(touch.timer);
+    const spot = touch;
+    touch = null;
+    if (event.cancelable) {
+      event.preventDefault();                                      // we handled this touch: no word selection, no second click
+    }
+    if (longFired) {
+      return;
+    }
+    const now = Date.now();
+    if (options.onDouble && now - last.time < 350 && Math.hypot(spot.x - last.x, spot.y - last.y) < 40) {
+      last = { time: 0, x: 0, y: 0 };
+      options.onDouble();
+      return;
+    }
+    last = { time: now, x: spot.x, y: spot.y };
+    options.onTap();
+  }, { passive: false });
+  // The phone's long-press menu: it is ours, so no word selection and no menu. If it arrives first, it counts as the long press.
+  element.addEventListener('contextmenu', function (event) {
+    if (touch || longFired || Date.now() - lastTouchTime < 1500) {
+      event.preventDefault();
+      if (touch) { startLong(); }
+    }
   });
+}
+
+function toggleFocus() {
+  if (root.dataset.focus === 'on') { leaveFocus(); } else { enterFocus(); }
+}
+function toggleBars() {
+  setBars(root.dataset.bars === 'off');
+}
+
+// the blank part of the writing area
+gestures(editor, {
+  accept: function (event) { return isBlank({ target: event.target, clientY: event.touches[0].clientY }); },
+  onTap: putCursor,                                                // the cursor goes to the end (or the start of an empty page)
+  onDouble: function () { if (phone.matches) { toggleBars(); } },
+  onLong: function () { if (phone.matches) { toggleFocus(); } }
 });
-editor.addEventListener('contextmenu', function (event) {
-  if (press && press.fired) { event.preventDefault(); }             // no phone menu after our long press
+// the title in the top bar (a full page has no blank space, so the title works too)
+gestures(document.querySelector('.ph-title'), {
+  accept: function () { return true; },
+  onTap: function () { /* a single tap does nothing here */ },
+  onDouble: toggleBars,
+  onLong: toggleFocus
 });
 
+// a mouse click on blank space (laptop): the cursor goes to the end
 editor.addEventListener('click', function (event) {
-  if (suppressClick) {
-    suppressClick = false;
+  if (event.pointerType === 'touch' || !isBlank(event) || !window.getSelection().isCollapsed) {
     return;
   }
-  if (!isBlank(event) || !window.getSelection().isCollapsed) {
-    return;
-  }
-  const now = event.timeStamp;
-  const near = Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) < 40;
-  if (phone.matches && now - lastTap.time < 350 && near) {         // second tap: hide or show the menus
-    lastTap = { time: 0, x: 0, y: 0 };
-    setBars(root.dataset.bars === 'off');
-    return;
-  }
-  lastTap = { time: now, x: event.clientX, y: event.clientY };
-  putCursor();                                                     // first tap: the cursor goes to the end
+  putCursor();
 });
 
 root.dataset.bars = 'on';

@@ -1954,6 +1954,7 @@ textarea {
     max-width: none; margin: 0; padding: 1rem 1.25rem 0;
     border-width: 0; border-radius: 30px 30px 0 0;
     transition: border-radius 0.25s ease;
+    touch-action: manipulation;
   }
   .note-body { padding-bottom: 6.5rem; scroll-padding-bottom: 6.5rem; }   /* the last line can scroll up above the pill */
   .imprint { bottom: 5.6rem; }
@@ -2033,4 +2034,12 @@ textarea {
   :root[data-focus="on"] .imprint { bottom: 1.1rem; }
 
   .ph-more-menu { z-index: 60; }
+}
+@media (max-width: 699px) {
+  .ph-title {
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
 }
