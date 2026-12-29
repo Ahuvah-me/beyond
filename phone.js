@@ -1,0 +1,360 @@
+// phone.js - the phone layout: round top bar, bottom pill, bottom tabs, and the writing-area gestures.
+//
+// WHAT: on a phone (screen narrower than 700px) Beyond shows
+//         - a top bar: menu button, the page title with its book and volume, and a group of buttons (New, Atmosphere, More)
+//         - the page as one large rounded card, with the writing prompt as a chip at the top of it
+//         - a bottom pill: + (New), your words today with the goal bar, a greyed-out mic (Dictate is coming), and a Focus button
+//         - bottom tabs: Write, Notes, Streak, Me
+//       Laptops and tablets keep the layout they had. Nothing here changes how notes are saved.
+// HOW:  most buttons here simply press an existing button (Sprint, Focus, the atmosphere button, Delete...), so each feature still lives in one place.
+//
+// GESTURES in the blank part of the writing area (the empty space below your last line):
+//       TAP         puts the cursor at the end of your writing (or at the very beginning of the page when it is empty)
+//       DOUBLE TAP  hides or shows the menus (top bar, pill and tabs)
+//       LONG PRESS  goes full screen (focus mode); a long press again comes back
+//       On your words a long press and a double tap keep doing what the phone normally does (select a word).
+
+import { openNewMenu } from './library.js';
+import { listLibrary } from './storage.js';
+import { backupNow } from './backup.js';
+
+const phone = window.matchMedia('(max-width: 699px)');
+const root = document.documentElement;
+const app = document.getElementById('app');
+const main = document.querySelector('main.main');
+const editor = document.querySelector('.editor');
+const body = document.getElementById('note-body');
+const titleInput = document.getElementById('note-title');
+const promptBar = document.getElementById('prompt-bar');
+const sprintButton = document.getElementById('strip-sprint');
+const sprintText = document.getElementById('strip-sprint-text');
+const focusButton = document.getElementById('strip-focus');
+const focusExit = document.getElementById('focus-exit');
+const deleteButton = document.getElementById('delete-note');
+const saveStatus = document.getElementById('save-status');
+
+const phTitle = document.getElementById('ph-title');
+const phSub = document.getElementById('ph-sub');
+const phMenu = document.getElementById('ph-menu');
+const phNew = document.getElementById('ph-new');
+const phAtmo = document.getElementById('ph-atmo');
+const phMore = document.getElementById('ph-more');
+const phPlus = document.getElementById('ph-plus');
+const phFocus = document.getElementById('ph-focus');
+const phHandle = document.getElementById('ph-handle');
+const tabs = document.getElementById('phone-tabs');
+
+let currentNote = null;                                            // the note on screen (we only need its holder, to show "Saga > Part One")
+let pathText = '';
+
+// ---- 1. Top bar: the title, and where the page lives ----
+function showTitle() {
+  phTitle.textContent = titleInput.value.trim() || 'Untitled';
+}
+
+async function findPath() {
+  pathText = '';
+  if (currentNote && currentNote.parentId) {
+    try {
+      const all = await listLibrary();
+      const byId = new Map(all.map(function (record) { return [record.id, record]; }));
+      const names = [];
+      let holder = byId.get(currentNote.parentId);
+      let guard = 0;
+      while (holder && guard++ < 5) {
+        names.unshift(holder.title.trim() || (holder.kind === 'book' ? 'Untitled book' : 'Untitled volume'));
+        holder = holder.parentId ? byId.get(holder.parentId) : null;
+      }
+      pathText = names.join(' \u203A ');
+    } catch (error) {
+      pathText = '';
+    }
+  }
+  showSub();
+}
+
+function showSub() {
+  let text = pathText || 'Beyond';
+  if (sprintButton.getAttribute('aria-pressed') === 'true') {
+    text = 'Sprint ' + sprintText.textContent;                     // the running countdown
+  } else {
+    const status = saveStatus.textContent.trim();
+    if (status && !/^saved/i.test(status)) {
+      text += ' \u00b7 ' + status;                                 // "Saving..." or a save problem
+    }
+  }
+  phSub.textContent = text;
+}
+
+document.addEventListener('beyond:note-shown', function (event) {
+  currentNote = event.detail && event.detail.note ? event.detail.note : null;
+  showTitle();
+  findPath();
+});
+titleInput.addEventListener('input', showTitle);
+new MutationObserver(showSub).observe(saveStatus, { childList: true, characterData: true, subtree: true });
+new MutationObserver(showSub).observe(sprintText, { childList: true, characterData: true, subtree: true });
+new MutationObserver(showSub).observe(sprintButton, { attributes: true, attributeFilter: ['aria-pressed'] });
+showTitle();
+showSub();
+
+// ---- 2. The buttons: each one presses an existing button or menu ----
+phMenu.addEventListener('click', function () { setTab('notes'); });
+phNew.addEventListener('click', function () { openNewMenu(phNew); });
+phPlus.addEventListener('click', function () { openNewMenu(phPlus); });
+phAtmo.addEventListener('click', function () { document.getElementById('atmosphere-toggle').click(); });
+phFocus.addEventListener('click', function () { enterFocus(); });
+
+// The "More" menu (it reuses the look of the notes menus)
+let moreMenu = null;
+function closeMore() {
+  if (moreMenu) {
+    moreMenu.remove();
+    moreMenu = null;
+    document.removeEventListener('pointerdown', outsideMore, true);
+    document.removeEventListener('keydown', keysMore, true);
+    phMore.setAttribute('aria-expanded', 'false');
+  }
+}
+function outsideMore(event) {
+  if (moreMenu && !moreMenu.contains(event.target) && event.target !== phMore && !phMore.contains(event.target)) {
+    closeMore();
+  }
+}
+function keysMore(event) {
+  if (event.key === 'Escape') {
+    closeMore();
+    phMore.focus();
+  }
+}
+function openMore() {
+  closeMore();
+  const sprinting = sprintButton.getAttribute('aria-pressed') === 'true';
+  const entries = [
+    { label: sprinting ? 'Stop the sprint' : 'Start a sprint', run: function () { sprintButton.click(); } },
+    { label: 'Focus mode', run: function () { enterFocus(); } },
+    { label: root.dataset.bars === 'off' ? 'Show the menus' : 'Hide the menus', run: function () { setBars(root.dataset.bars === 'off'); } },
+    { label: 'Save a backup now', run: function () { return backupNow(); } },
+    deleteButton.hidden ? null : { label: 'Delete this page', danger: true, run: function () { deleteButton.click(); } }
+  ].filter(Boolean);
+  moreMenu = document.createElement('div');
+  moreMenu.className = 'lib-menu ph-more-menu';
+  moreMenu.setAttribute('role', 'menu');
+  entries.forEach(function (entry) {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'lib-menu-item' + (entry.danger ? ' is-danger' : '');
+    item.setAttribute('role', 'menuitem');
+    item.textContent = entry.label;
+    item.addEventListener('click', function () {
+      closeMore();
+      Promise.resolve(entry.run()).catch(function (error) { console.error('Menu action failed:', error); });
+    });
+    moreMenu.appendChild(item);
+  });
+  document.body.appendChild(moreMenu);
+  const rect = phMore.getBoundingClientRect();
+  moreMenu.style.top = (rect.bottom + 6) + 'px';
+  moreMenu.style.left = Math.max(8, Math.min(rect.right - moreMenu.offsetWidth, window.innerWidth - moreMenu.offsetWidth - 8)) + 'px';
+  phMore.setAttribute('aria-expanded', 'true');
+  document.addEventListener('pointerdown', outsideMore, true);
+  document.addEventListener('keydown', keysMore, true);
+  moreMenu.querySelector('.lib-menu-item').focus();
+}
+phMore.addEventListener('click', function () { moreMenu ? closeMore() : openMore(); });
+
+// ---- 3. Bottom tabs ----
+function setTab(name) {
+  closeMore();
+  if (name === 'write') {
+    document.getElementById('backdrop').click();                   // closes the notes page
+    body.focus({ preventScroll: true });
+  } else if (name === 'notes') {
+    if (app.classList.contains('sidebar-closed')) {
+      document.getElementById('aside-tab').click();                // opens the notes page
+    }
+  } else if (name === 'streak') {
+    document.getElementById('strip-streak').click();               // shows the streak message for now
+  } else if (name === 'me') {
+    document.getElementById('profile-button').click();
+  }
+}
+tabs.addEventListener('click', function (event) {
+  const button = event.target.closest('[data-tab]');
+  if (button) {
+    setTab(button.dataset.tab);
+  }
+});
+function markTab() {
+  const notesOpen = !app.classList.contains('sidebar-closed');
+  tabs.querySelectorAll('[data-tab]').forEach(function (button) {
+    const on = (button.dataset.tab === 'notes') === notesOpen && (button.dataset.tab === 'notes' || button.dataset.tab === 'write');
+    button.classList.toggle('is-on', on);
+    if (on) { button.setAttribute('aria-current', 'page'); } else { button.removeAttribute('aria-current'); }
+  });
+}
+new MutationObserver(markTab).observe(app, { attributes: true, attributeFilter: ['class'] });
+markTab();
+
+// ---- 4. Hide or show the menus; focus (full screen) ----
+function setBars(show) {
+  root.dataset.bars = show ? 'on' : 'off';
+  closeMore();
+}
+phHandle.addEventListener('click', function () { setBars(true); });
+
+function enterFocus() {
+  if (root.dataset.focus !== 'on') {
+    focusButton.click();
+    const request = root.requestFullscreen || root.webkitRequestFullscreen;
+    if (request && !document.fullscreenElement) {
+      try { Promise.resolve(request.call(root)).catch(function () { /* the phone refused: focus mode still works */ }); } catch (error) { /* same */ }
+    }
+  }
+}
+function leaveFocus() {
+  if (root.dataset.focus === 'on') {
+    focusExit.click();
+  }
+  if (document.fullscreenElement && document.exitFullscreen) {
+    document.exitFullscreen().catch(function () { /* already out */ });
+  }
+}
+document.addEventListener('fullscreenchange', function () {
+  if (!document.fullscreenElement && root.dataset.focus === 'on') {
+    focusExit.click();                                             // left full screen with the phone's own gesture: leave focus too
+  }
+});
+new MutationObserver(function () {
+  if (root.dataset.focus !== 'on' && document.fullscreenElement && document.exitFullscreen) {
+    document.exitFullscreen().catch(function () { /* already out */ });   // focus ended (Escape, exit button): leave full screen too
+  }
+}).observe(root, { attributes: true, attributeFilter: ['data-focus'] });
+
+// ---- 5. The prompt chip lives inside the card on a phone ----
+function placePrompt() {
+  if (phone.matches) {
+    if (promptBar.parentElement !== editor) {
+      editor.insertBefore(promptBar, editor.firstChild);
+    }
+  } else if (promptBar.parentElement === editor) {
+    main.insertBefore(promptBar, editor);                          // back above the paper on bigger screens
+  }
+}
+phone.addEventListener('change', function () { placePrompt(); setBars(true); });
+placePrompt();
+
+// ---- 6. The keyboard: hide the tabs while it is open, so the pill sits just above it ----
+let baseHeight = window.innerHeight;
+function checkKeyboard() {
+  const typing = document.activeElement === body || document.activeElement === titleInput || document.activeElement === document.getElementById('search');
+  if (!typing) {
+    baseHeight = Math.max(baseHeight, window.innerHeight);
+    if (Math.abs(window.innerHeight - baseHeight) > 200) { baseHeight = window.innerHeight; }   // rotated
+  }
+  const open = typing && window.innerHeight < baseHeight - 150;
+  root.dataset.keyboard = open ? 'on' : 'off';
+}
+window.addEventListener('resize', checkKeyboard);
+document.addEventListener('focusin', checkKeyboard);
+document.addEventListener('focusout', function () { setTimeout(checkKeyboard, 50); });
+
+// ---- 7. Gestures in the blank part of the writing area ----
+function lastContentBottom() {
+  const range = document.createRange();
+  range.selectNodeContents(body);
+  const rects = range.getClientRects();
+  let bottom = body.getBoundingClientRect().top;
+  for (let i = 0; i < rects.length; i += 1) {
+    bottom = Math.max(bottom, rects[i].bottom);
+  }
+  if (body.textContent.length || body.querySelector('img, hr')) {
+    return bottom;
+  }
+  return body.getBoundingClientRect().top + 48;                    // an empty page: the first line (with its hint) is yours; the space below is blank
+}
+function isBlank(event) {
+  const target = event.target;
+  if (target === editor) {
+    return true;                                                   // the paper's own margin
+  }
+  if (target !== body) {
+    return false;                                                  // a word, a button, the title, the prompt...
+  }
+  return event.clientY > lastContentBottom() + 4;                  // below the last line
+}
+function putCursor() {
+  const title = titleInput.value.trim();
+  const empty = body.textContent.trim() === '' && !body.querySelector('img');
+  if (empty && title === '') {
+    titleInput.focus();
+    titleInput.setSelectionRange(0, 0);                            // the very beginning of the page
+    return;
+  }
+  body.focus();
+  const selection = window.getSelection();
+  const range = document.createRange();
+  range.selectNodeContents(body);
+  range.collapse(empty);                                           // empty body: the start; otherwise the end of the last character
+  selection.removeAllRanges();
+  selection.addRange(range);
+  body.scrollTop = empty ? 0 : body.scrollHeight;
+}
+
+let press = null;                                                  // a finger held down on blank space
+let lastTap = { time: 0, x: 0, y: 0 };
+let suppressClick = false;
+
+editor.addEventListener('pointerdown', function (event) {
+  suppressClick = false;                                           // a new touch starts fresh (a long press may end without any click)
+  if ((event.pointerType === 'mouse' && event.button !== 0) || !isBlank(event)) {
+    press = null;
+    return;
+  }
+  press = { x: event.clientX, y: event.clientY, id: event.pointerId, fired: false };
+  press.timer = setTimeout(function () {                           // held long enough: full screen
+    if (press) {
+      press.fired = true;
+      suppressClick = true;
+      if (root.dataset.focus === 'on') { leaveFocus(); } else if (phone.matches) { enterFocus(); }
+      if (navigator.vibrate) { navigator.vibrate(15); }
+    }
+  }, 600);
+});
+editor.addEventListener('pointermove', function (event) {
+  if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10) {
+    clearTimeout(press.timer);
+    press = null;                                                  // it is a scroll or a drag, not a press
+  }
+});
+['pointerup', 'pointercancel'].forEach(function (name) {
+  editor.addEventListener(name, function () {
+    if (press) { clearTimeout(press.timer); }
+    setTimeout(function () { press = null; }, 0);
+  });
+});
+editor.addEventListener('contextmenu', function (event) {
+  if (press && press.fired) { event.preventDefault(); }             // no phone menu after our long press
+});
+
+editor.addEventListener('click', function (event) {
+  if (suppressClick) {
+    suppressClick = false;
+    return;
+  }
+  if (!isBlank(event) || !window.getSelection().isCollapsed) {
+    return;
+  }
+  const now = event.timeStamp;
+  const near = Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) < 40;
+  if (phone.matches && now - lastTap.time < 350 && near) {         // second tap: hide or show the menus
+    lastTap = { time: 0, x: 0, y: 0 };
+    setBars(root.dataset.bars === 'off');
+    return;
+  }
+  lastTap = { time: now, x: event.clientX, y: event.clientY };
+  putCursor();                                                     // first tap: the cursor goes to the end
+});
+
+root.dataset.bars = 'on';
+root.dataset.keyboard = 'off';

@@ -1910,3 +1910,127 @@ textarea {
 .install-group .install-line { margin: 0 0 0.6rem; font-size: 0.9rem; line-height: 1.45; color: var(--soft-text-colour); }
 .install-group .button { margin: 0 0 0.7rem; }
 .profile-check { display: block; margin-top: 0.3rem; font-size: 0.9rem; }
+
+/* ===== Step 11a: the phone layout (round top bar, rounded card, bottom pill, bottom tabs) =====
+   Everything is inside the phone rules; laptops and tablets are not touched.
+   The pieces below are hidden everywhere else. */
+.phone-top, .phone-tabs, .ph-handle, .ph-circle { display: none; }
+
+@media (max-width: 699px) {
+  :root {
+    --ph-tabs: calc(78px + env(safe-area-inset-bottom, 0px));        /* height of the bottom tabs */
+    --ph-top: calc(env(safe-area-inset-top, 0px) + 78px);            /* room for the round top bar */
+  }
+
+  /* The old top strip is replaced by the round top bar (its buttons still exist and are pressed by phone.js) */
+  .topbar { display: none; }
+  .main { padding: var(--ph-top) 0 var(--ph-tabs); gap: 0; transition: padding 0.25s ease; }
+  .strip-message { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 74px); z-index: 27; }
+
+  /* ---- top bar ---- */
+  .phone-top {
+    display: flex; position: fixed; z-index: 16; left: 14px; right: 14px;
+    top: calc(env(safe-area-inset-top, 0px) + 12px); height: 52px; align-items: center; gap: 12px;
+    transition: transform 0.25s ease, opacity 0.25s ease;
+  }
+  .ph-circle {
+    display: grid; place-items: center; flex: none; width: 48px; height: 48px; padding: 0;
+    border: 1px solid var(--line-colour); border-radius: 50%;
+    background: var(--surface-background); color: var(--text-colour); cursor: pointer;
+  }
+  .phone-top .ph-circle:active, .ph-group button:active, .phone-tabs button:active { filter: brightness(0.94); }
+  .ph-title { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+  .ph-title b { font-family: var(--heading-font); font-size: 1.05rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ph-title span { font-size: 0.8rem; color: var(--soft-text-colour); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ph-group {
+    display: flex; flex: none; height: 48px; padding: 0 3px; border: 1px solid var(--line-colour);
+    border-radius: 26px; background: var(--surface-background);
+  }
+  .ph-group button { display: grid; place-items: center; width: 42px; padding: 0; border: none; border-radius: 50%; background: none; color: var(--text-colour); cursor: pointer; }
+  .phone-top button:focus-visible, .phone-tabs button:focus-visible, .below-paper .ph-circle:focus-visible { outline: 2px solid var(--accent-colour); outline-offset: 2px; }
+
+  /* ---- the page as one large rounded card ---- */
+  .editor {
+    max-width: none; margin: 0; padding: 1rem 1.25rem 0;
+    border-width: 0; border-radius: 30px 30px 0 0;
+    transition: border-radius 0.25s ease;
+  }
+  .note-body { padding-bottom: 6.5rem; scroll-padding-bottom: 6.5rem; }   /* the last line can scroll up above the pill */
+  .imprint { bottom: 5.6rem; }
+
+  /* the writing prompt, as a chip at the top of the card */
+  .editor > .prompt-bar {
+    flex: none; width: auto; max-width: none; margin: 0 0 0.85rem; padding: 0.5rem 0.7rem; gap: 0.5rem;
+    border: none; border-radius: 16px; font-size: 0.85rem;
+    background: color-mix(in srgb, var(--paper-text-colour) 8%, transparent); color: var(--paper-soft-colour);
+  }
+  .editor > .prompt-bar .prompt-text { color: var(--paper-soft-colour); }
+  .editor > .prompt-bar .prompt-mark { color: var(--paper-accent-colour); }
+  .editor > .prompt-bar .prompt-button { color: var(--paper-accent-colour); border-color: color-mix(in srgb, var(--paper-accent-colour) 45%, transparent); background: transparent; }
+  .editor > .prompt-bar .prompt-icon { color: var(--paper-soft-colour); }
+
+  /* ---- the bottom pill: + , words today with the goal bar, mic, Focus ---- */
+  .below-paper {
+    position: fixed; z-index: 15; left: 12px; right: 12px; bottom: calc(var(--ph-tabs) + 10px);
+    width: auto; max-width: none; height: 62px; margin: 0; padding: 0 8px; gap: 10px;
+    border: 1px solid var(--line-colour); border-radius: 31px;
+    background: var(--surface-background); color: var(--text-colour);
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.18);
+    transition: transform 0.25s ease, bottom 0.2s ease;
+  }
+  .below-paper .ph-circle { display: grid; width: 46px; height: 46px; background: var(--active-background); }
+  .below-paper .ph-go { background: var(--accent-colour); border-color: var(--accent-colour); color: var(--accent-text-colour); }
+  .below-paper .ph-mic { background: none; border-color: transparent; opacity: 0.38; cursor: not-allowed; }
+  .below-meta { display: none; }                                       /* Delete is in the ⋯ menu; the save status shows under the title */
+  .words-block { flex: 1 1 auto; padding: 0; border: none; border-radius: 0; background: none; gap: 0.3rem; font-size: 0.82rem; }
+  .words-block[data-goal="off"] { flex: 1 1 auto; }
+  .words-row { gap: 0.5rem; }
+  .words-block[data-state="reached"] { border-color: transparent; }
+  .words-bar { height: 4px; }
+
+  /* ---- bottom tabs ---- */
+  .phone-tabs {
+    display: flex; position: fixed; z-index: 26; left: 0; right: 0; bottom: 0; height: var(--ph-tabs);
+    padding: 0 8px env(safe-area-inset-bottom, 0px); justify-content: space-around; align-items: center;
+    background: var(--page-background); transition: transform 0.25s ease;
+  }
+  .phone-tabs button {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    width: 5.4rem; height: 3.6rem; padding: 0; border: none; border-radius: 1.8rem;
+    background: none; color: var(--soft-text-colour); font: inherit; font-size: 0.72rem; cursor: pointer;
+  }
+  .phone-tabs button.is-on { background: var(--active-background); color: var(--text-colour); }
+  .tab-mark { display: inline-block; width: 22px; height: 22px; }
+
+  /* ---- the notes page: the aside fills the screen above the tabs ---- */
+  .sidebar { width: 100vw; max-width: none; bottom: var(--ph-tabs); z-index: 25; box-shadow: none; padding-top: calc(env(safe-area-inset-top, 0px) + 0.5rem); }
+  .backdrop, .app:not(.sidebar-closed) .backdrop { display: none; }
+  .aside-tab, .app.sidebar-closed .aside-tab { display: none; }
+
+  /* ---- the keyboard is open: tabs step aside so the pill sits just above it ---- */
+  :root[data-keyboard="on"] .phone-tabs { display: none; }
+  :root[data-keyboard="on"] .below-paper { bottom: 10px; }
+  :root[data-keyboard="on"] .main { padding-bottom: 0; }
+
+  /* ---- menus hidden (double tap on blank space) ---- */
+  :root[data-bars="off"] .phone-top { transform: translateY(calc(-100% - 24px)); opacity: 0; pointer-events: none; }
+  :root[data-bars="off"] .below-paper { transform: translateY(calc(100% + var(--ph-tabs) + 30px)); pointer-events: none; }
+  :root[data-bars="off"] .phone-tabs { transform: translateY(100%); pointer-events: none; }
+  :root[data-bars="off"] .main { padding-top: calc(env(safe-area-inset-top, 0px) + 12px); padding-bottom: 0; }
+  :root[data-bars="off"] .editor { border-radius: 22px 22px 0 0; }
+  :root[data-bars="off"] .imprint { bottom: 1.1rem; }
+  :root[data-bars="off"] .note-body { padding-bottom: 2rem; scroll-padding-bottom: 2rem; }
+  .ph-handle { position: fixed; z-index: 16; top: env(safe-area-inset-top, 0px); left: 50%; width: 72px; height: 26px; padding: 0; transform: translateX(-50%); border: none; background: none; cursor: pointer; }
+  .ph-handle::after { content: ""; position: absolute; left: 16px; right: 16px; top: 4px; height: 4px; border-radius: 2px; background: var(--soft-text-colour); opacity: 0.55; }
+  :root[data-bars="off"] .ph-handle { display: block; }
+  :root[data-bars="off"][data-focus="on"] .ph-handle { display: none; }
+
+  /* ---- focus mode (long press): only the card, edge to edge ---- */
+  :root[data-focus="on"] .phone-top, :root[data-focus="on"] .phone-tabs, :root[data-focus="on"] .ph-handle { display: none; }
+  :root[data-focus="on"] .main { padding: env(safe-area-inset-top, 0px) 0 0; }
+  :root[data-focus="on"] .editor { border-radius: 0; border-width: 0; }
+  :root[data-focus="on"] .note-body { padding-bottom: 2rem; scroll-padding-bottom: 2rem; }
+  :root[data-focus="on"] .imprint { bottom: 1.1rem; }
+
+  .ph-more-menu { z-index: 60; }
+}
