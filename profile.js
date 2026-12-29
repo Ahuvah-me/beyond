@@ -258,6 +258,11 @@ function buildDialog() {
   logoBox.append(logoMark, logoText);
   form.append(field('Your mini logo', logoBox));
 
+  // the "Install and offline" box (filled in by install.js each time this box opens)
+  const installSlot = document.createElement('div');
+  installSlot.id = 'install-slot';
+  form.appendChild(installSlot);
+
   const buttons = document.createElement('div');
   buttons.className = 'dialog-buttons';
   const done = document.createElement('button');
@@ -334,6 +339,7 @@ function openProfile() {
   controls.showName.box.checked = profile.imprint.showName;
   controls.showTitle.box.checked = profile.imprint.showTitle;
   refreshControls();
+  document.dispatchEvent(new CustomEvent('beyond:profile-open'));   // install.js fills the "Install and offline" box
   dialog.showModal();
   controls.nameInput.focus();
 }

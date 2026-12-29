@@ -102,6 +102,21 @@ export function lastBackupText() {
   }
   return 'Last backup: ' + (days === 1 ? 'yesterday' : days + ' days ago') + '.';
 }
+// How many whole days since the last backup (null = never). Used by the backup reminder in install.js.
+export function backupAgeDays() {
+  let when = null;
+  try {
+    when = Number(localStorage.getItem(LAST_BACKUP_KEY));
+  } catch (error) {
+    when = null;
+  }
+  return when ? Math.max(0, Math.floor((Date.now() - when) / 86400000)) : null;
+}
+
+// Make a backup right now (used by the reminder's "Back up now" button)
+export function backupNow() {
+  return makeBackup();
+}
 
 // ---- 1. Make a backup ----
 async function makeBackup() {

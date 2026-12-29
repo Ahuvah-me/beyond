@@ -15,6 +15,7 @@ import './today.js';                                              // counts the 
 import './prompt-bar.js';                                          // the writing prompt above the paper
 import './strip.js';                                               // the strip above the prompt
 import './mini-logo.js';                                           // which little quill drawing is your mini logo
+import './install.js';                                           // install as an app, offline use, backup reminder
 import './profile.js';                                             // your profile, and the handwritten imprint on the page
 // Load the atmosphere picker (it sets itself up when it loads)
 import './atmosphere-picker.js';                                                // runs as soon as this file loads

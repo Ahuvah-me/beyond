@@ -1867,3 +1867,46 @@ textarea {
 }
 
 .profile-size.is-selected { border-color: var(--accent-colour); box-shadow: 0 0 0 2px var(--accent-colour); }
+
+/* ===== Step 10: install, offline and the backup reminder ===== */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 60;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(34rem, calc(100vw - 2rem));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 0.9rem;
+  padding: 0.7rem 0.9rem;
+  background: var(--surface-background);
+  color: var(--text-colour);
+  border: 1px solid var(--line-colour);
+  border-radius: 14px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+.toast[hidden] { display: none; }
+.toast-text { flex: 1 1 14rem; min-width: 0; }
+.toast-button {
+  padding: 0.4rem 0.85rem;
+  border: 1px solid var(--line-colour);
+  border-radius: 0.5rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.toast-button:hover { background: var(--active-background); }
+.toast-button:focus-visible { outline: 2px solid var(--accent-colour); outline-offset: 2px; }
+.toast-primary { background: var(--accent-colour); color: var(--accent-text-colour); border-color: var(--accent-colour); }
+.toast-primary:hover { background: var(--accent-colour); filter: brightness(1.08); }
+
+.install-group .install-line { margin: 0 0 0.6rem; font-size: 0.9rem; line-height: 1.45; color: var(--soft-text-colour); }
+.install-group .button { margin: 0 0 0.7rem; }
+.profile-check { display: block; margin-top: 0.3rem; font-size: 0.9rem; }
