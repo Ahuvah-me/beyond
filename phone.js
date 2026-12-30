@@ -4,7 +4,7 @@
 //         - a top bar: menu button, the page title with its book and volume, and a group of buttons (New, Atmosphere, More)
 //         - the page as one large rounded card, with the writing prompt as a chip at the top of it
 //         - a bottom pill: + (New), your words today with the goal bar, a greyed-out mic (Dictate is coming), and a Focus button
-//         - bottom tabs: Write, Notes, Streak, Me
+//         - bottom tabs: Notes and Me; each opens an arc (Write / Streak and Profile)
 //       Laptops and tablets keep the layout they had. Nothing here changes how notes are saved.
 // HOW:  most buttons here simply press an existing button (Sprint, Focus, the atmosphere button, Delete...), so each feature still lives in one place.
 //
@@ -164,7 +164,17 @@ function openMore() {
 }
 phMore.addEventListener('click', function () { moreMenu ? closeMore() : openMore(); });
 
-// ---- 3. Bottom tabs ----
+// ---- 3. Bottom tabs and the two arcs ----
+// Only two tabs are left: Notes and Me. Tapping one fans an ARC of round buttons out of it.
+//   Notes arc: Write            (open while the notes page is open, so you can always get back to your page)
+//   Me arc:    Streak, Profile  (open until you pick one, tap outside, or press Escape)
+const arcs = { notes: document.getElementById('arc-notes'), me: document.getElementById('arc-me') };
+const scrim = document.getElementById('tab-scrim');
+const ARC_RADIUS = 92;                                             // distance from the tab to the buttons, in px
+const ARC_STEP = 50;                                               // angle between two buttons, in degrees
+let notesArcFolded = false;                                        // the person tapped Notes again to fold the arc away
+let meArcWanted = false;
+
 function setTab(name) {
   closeMore();
   if (name === 'write') {
@@ -176,26 +186,105 @@ function setTab(name) {
     }
   } else if (name === 'streak') {
     document.getElementById('strip-streak').click();               // shows the streak message for now
-  } else if (name === 'me') {
+  } else if (name === 'profile') {
     document.getElementById('profile-button').click();
   }
 }
+
+// Place one arc: the buttons sit on a circle around the middle of their tab, and a soft band is drawn behind them.
+function layoutArc(arc) {
+  const tab = tabs.querySelector('[data-tab="' + arc.dataset.for + '"]');
+  const rect = tab.getBoundingClientRect();
+  if (!rect.width) { return; }
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const items = Array.from(arc.querySelectorAll('.arc-item'));
+  const left = arc.dataset.side === 'left';
+  // Buttons lean towards the middle of the screen, away from the nearest edge: Notes fans up and to the right, Me up and to the left.
+  const first = left ? 75 : 105;
+  const angles = items.map(function (item, i) { return left ? first - i * ARC_STEP : first + i * ARC_STEP; });
+  items.forEach(function (item, i) {
+    const rad = angles[i] * Math.PI / 180;
+    const x = cx + ARC_RADIUS * Math.cos(rad);
+    const y = cy - ARC_RADIUS * Math.sin(rad);
+    item.style.left = x + 'px';
+    item.style.top = y + 'px';
+    item.style.setProperty('--fx', (cx - x) + 'px');                // where each button starts: inside its tab
+    item.style.setProperty('--fy', (cy - y) + 'px');
+  });
+  // The arc behind the buttons: a thin SVG line a little longer than the buttons on both ends
+  const pad = 24;
+  const a0 = Math.max(Math.min.apply(null, angles) - pad, 6);      // never dip below the tab or off the screen edge
+  const a1 = Math.min(Math.max.apply(null, angles) + pad, 174);
+  const point = function (deg) { const r = deg * Math.PI / 180; return [cx + ARC_RADIUS * Math.cos(r), cy - ARC_RADIUS * Math.sin(r)]; };
+  const from = point(a1);                                          // draw from the larger angle (the left end) to the smaller one
+  const to = point(a0);
+  const ring = arc.querySelector('.arc-ring');
+  ring.setAttribute('viewBox', '0 0 ' + window.innerWidth + ' ' + window.innerHeight);
+  ring.querySelector('path').setAttribute('d', 'M ' + from[0].toFixed(1) + ' ' + from[1].toFixed(1) + ' A ' + ARC_RADIUS + ' ' + ARC_RADIUS + ' 0 0 1 ' + to[0].toFixed(1) + ' ' + to[1].toFixed(1));
+}
+
+// One place decides which arcs are open, from the state of the page.
+function refreshArcs() {
+  const root = document.documentElement;
+  const notesOpen = !app.classList.contains('sidebar-closed');
+  const hidden = root.dataset.keyboard === 'on' || root.dataset.bars === 'off' || root.dataset.focus === 'on';   // tabs are not on screen
+  const open = {
+    notes: notesOpen && !notesArcFolded && !hidden,
+    me: meArcWanted && !hidden
+  };
+  Object.keys(arcs).forEach(function (name) {
+    const arc = arcs[name];
+    if (open[name]) { layoutArc(arc); }
+    arc.classList.toggle('is-open', open[name]);
+    arc.querySelectorAll('.arc-item').forEach(function (item) { item.tabIndex = open[name] ? 0 : -1; });
+  });
+  scrim.classList.toggle('is-open', open.me);
+  tabs.querySelector('[data-tab="notes"]').classList.toggle('is-on', notesOpen);
+  tabs.querySelector('[data-tab="me"]').classList.toggle('is-on', open.me);
+  tabs.querySelector('[data-tab="notes"]').setAttribute('aria-expanded', String(open.notes));
+  tabs.querySelector('[data-tab="me"]').setAttribute('aria-expanded', String(open.me));
+}
+
 tabs.addEventListener('click', function (event) {
   const button = event.target.closest('[data-tab]');
-  if (button) {
-    setTab(button.dataset.tab);
+  if (!button) { return; }
+  closeMore();
+  if (button.dataset.tab === 'notes') {
+    meArcWanted = false;
+    if (app.classList.contains('sidebar-closed')) {
+      notesArcFolded = false;
+      setTab('notes');                                             // opens the notes page; the arc comes out with it
+    } else {
+      notesArcFolded = !notesArcFolded;                            // the page is already open: tap again to fold or unfold the arc
+    }
+  } else if (button.dataset.tab === 'me') {
+    meArcWanted = !meArcWanted;
   }
+  refreshArcs();
 });
-function markTab() {
-  const notesOpen = !app.classList.contains('sidebar-closed');
-  tabs.querySelectorAll('[data-tab]').forEach(function (button) {
-    const on = (button.dataset.tab === 'notes') === notesOpen && (button.dataset.tab === 'notes' || button.dataset.tab === 'write');
-    button.classList.toggle('is-on', on);
-    if (on) { button.setAttribute('aria-current', 'page'); } else { button.removeAttribute('aria-current'); }
+
+Object.keys(arcs).forEach(function (name) {
+  arcs[name].addEventListener('click', function (event) {
+    const item = event.target.closest('[data-go]');
+    if (!item) { return; }
+    meArcWanted = false;
+    if (item.dataset.go === 'write') { notesArcFolded = false; }
+    setTab(item.dataset.go);
+    refreshArcs();
   });
-}
-new MutationObserver(markTab).observe(app, { attributes: true, attributeFilter: ['class'] });
-markTab();
+});
+scrim.addEventListener('pointerdown', function () { meArcWanted = false; refreshArcs(); });
+document.addEventListener('keydown', function (event) {
+  if (event.key === 'Escape' && meArcWanted) { meArcWanted = false; refreshArcs(); }
+});
+new MutationObserver(function () {
+  if (app.classList.contains('sidebar-closed')) { notesArcFolded = false; }   // next time the notes page opens, the arc comes out again
+  refreshArcs();
+}).observe(app, { attributes: true, attributeFilter: ['class'] });
+new MutationObserver(refreshArcs).observe(document.documentElement, { attributes: true, attributeFilter: ['data-keyboard', 'data-bars', 'data-focus'] });
+window.addEventListener('resize', refreshArcs);
+refreshArcs();
 
 // ---- 4. Hide or show the menus; focus (full screen) ----
 function setBars(show) {

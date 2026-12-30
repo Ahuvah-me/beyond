@@ -2043,3 +2043,48 @@ textarea {
     -webkit-touch-callout: none;
   }
 }
+/* ===== Step 11b: two tabs (Notes, Me) and the arcs that fan out of them ===== */
+.tab-arc, .tab-scrim { display: none; }
+
+@media (max-width: 699px) {
+  /* Four slots; Notes takes the first and Me the last. The two middle slots stay free for Homework For Life and the Hub. */
+  .phone-tabs { display: grid; grid-template-columns: repeat(4, 1fr); justify-items: center; z-index: 27; }
+  .phone-tabs button[data-tab="notes"] { grid-column: 1; }
+  .phone-tabs button[data-tab="me"] { grid-column: 4; }
+
+  .tab-scrim { position: fixed; inset: 0; z-index: 26; background: color-mix(in srgb, var(--page-background) 35%, transparent); opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
+  .tab-scrim.is-open { display: block; opacity: 1; pointer-events: auto; }
+
+  .tab-arc { display: block; position: fixed; inset: 0; z-index: 28; pointer-events: none; visibility: hidden; transition: visibility 0s linear 0.25s; }
+  .tab-arc.is-open { visibility: visible; transition-delay: 0s; }
+
+  /* A thin arc through the buttons, drawn like a pen stroke */
+  .arc-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .arc-ring path {
+    fill: none; stroke: var(--accent-colour); stroke-width: 2; stroke-linecap: round;
+    stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0;
+    transition: stroke-dashoffset 0.3s ease, opacity 0.2s ease;
+  }
+  .tab-arc.is-open .arc-ring path { stroke-dashoffset: 0; opacity: 0.55; }
+
+  /* The round buttons: they start inside their tab and slide out along the arc */
+  .arc-item {
+    position: absolute; width: 3.7rem; height: 3.7rem; margin: -1.85rem 0 0 -1.85rem; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--line-colour); border-radius: 50%;
+    background: var(--surface-background); color: var(--text-colour);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); cursor: pointer; font: inherit;
+    transform: translate(var(--fx, 0), var(--fy, 0)) scale(0.35); opacity: 0; pointer-events: none;
+    transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.15), opacity 0.2s ease;
+  }
+  .tab-arc.is-open .arc-item { transform: none; opacity: 1; pointer-events: auto; }
+  .tab-arc.is-open .arc-item:nth-of-type(2) { transition-delay: 0.04s; }
+  .arc-item:active { filter: brightness(0.94); }
+  .arc-item:focus-visible { outline: 2px solid var(--accent-colour); outline-offset: 2px; }
+  .arc-item .tab-mark { width: 26px; height: 26px; }
+  .arc-label {
+    position: absolute; top: calc(100% + 3px); left: 50%; transform: translateX(-50%);
+    font-size: 0.7rem; line-height: 1; white-space: nowrap; color: var(--text-colour);
+    text-shadow: 0 0 6px var(--page-background), 0 0 6px var(--page-background);
+  }
+}
