@@ -168,8 +168,10 @@ phMore.addEventListener('click', function () { moreMenu ? closeMore() : openMore
 // Only two tabs are left: Notes and Me. Tapping one fans an ARC of round buttons out of it.
 //   Notes arc: Write            (open while the notes page is open, so you can always get back to your page)
 //   Me arc:    Streak, Profile  (open until you pick one, tap outside, or press Escape)
-const arcs = { notes: document.getElementById('arc-notes'), me: document.getElementById('arc-me') };
-const scrim = document.getElementById('tab-scrim');
+// If an older index.html is still in use (no arcs in it), the arcs are simply skipped and everything else keeps working.
+const arcs = {};
+['notes', 'me'].forEach(function (name) { const found = document.getElementById('arc-' + name); if (found) { arcs[name] = found; } });
+const scrim = document.getElementById('tab-scrim') || document.createElement('div');
 const ARC_RADIUS = 92;                                             // distance from the tab to the buttons, in px
 const ARC_STEP = 50;                                               // angle between two buttons, in degrees
 let notesArcFolded = false;                                        // the person tapped Notes again to fold the arc away
@@ -194,6 +196,7 @@ function setTab(name) {
 // Place one arc: the buttons sit on a circle around the middle of their tab, and a soft band is drawn behind them.
 function layoutArc(arc) {
   const tab = tabs.querySelector('[data-tab="' + arc.dataset.for + '"]');
+  if (!tab) { return; }
   const rect = tab.getBoundingClientRect();
   if (!rect.width) { return; }
   const cx = rect.left + rect.width / 2;
@@ -240,16 +243,24 @@ function refreshArcs() {
     arc.querySelectorAll('.arc-item').forEach(function (item) { item.tabIndex = open[name] ? 0 : -1; });
   });
   scrim.classList.toggle('is-open', open.me);
-  tabs.querySelector('[data-tab="notes"]').classList.toggle('is-on', notesOpen);
-  tabs.querySelector('[data-tab="me"]').classList.toggle('is-on', open.me);
-  tabs.querySelector('[data-tab="notes"]').setAttribute('aria-expanded', String(open.notes));
-  tabs.querySelector('[data-tab="me"]').setAttribute('aria-expanded', String(open.me));
+  const notesTab = tabs.querySelector('[data-tab="notes"]');
+  const meTab = tabs.querySelector('[data-tab="me"]');
+  if (notesTab) { notesTab.classList.toggle('is-on', notesOpen); notesTab.setAttribute('aria-expanded', String(open.notes)); }
+  if (meTab) { meTab.classList.toggle('is-on', open.me); meTab.setAttribute('aria-expanded', String(open.me)); }
 }
 
 tabs.addEventListener('click', function (event) {
   const button = event.target.closest('[data-tab]');
   if (!button) { return; }
   closeMore();
+  if (button.dataset.tab === 'write' || button.dataset.tab === 'streak') {
+    setTab(button.dataset.tab);                                    // an older index.html still has these as tabs
+    return;
+  }
+  if (button.dataset.tab === 'me' && !arcs.me) {
+    setTab('profile');                                             // an older index.html has no arc: Me opens the profile as before
+    return;
+  }
   if (button.dataset.tab === 'notes') {
     meArcWanted = false;
     if (app.classList.contains('sidebar-closed')) {
