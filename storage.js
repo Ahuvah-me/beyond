@@ -415,17 +415,18 @@ export async function mergeGlossary(entries) {
 
 // ---- 17. Volumes and books (used by library.js and app.js) ----
 // Every record lives in the same store as the notes. A record's "kind" says what it is:
-//   script = a page you write on (a note)   volume = a collection of scripts   book = a collection of volumes
+//   script = a page you write on (a note)   volume = a collection of scripts and of other volumes   book = a collection of volumes
 // A script or volume points at the volume or book that holds it with "parentId". "order" sorts the items inside one holder.
 function kindOf(record) {
   return record.kind === 'volume' || record.kind === 'book' ? record.kind : 'script';
 }
 
-// Which kind of holder may hold which kind of item
+// Which kind of holder may hold which kind of item:
+//   a book holds volumes; a volume holds scripts and other volumes; a script holds nothing
 function canHold(holder, item) {
   const holderKind = kindOf(holder);
   const itemKind = kindOf(item);
-  return (holderKind === 'volume' && itemKind === 'script') || (holderKind === 'book' && itemKind === 'volume');
+  return (holderKind === 'volume' && (itemKind === 'script' || itemKind === 'volume')) || (holderKind === 'book' && itemKind === 'volume');
 }
 
 // Run `work(store, records)` with every record loaded, all inside ONE read-write transaction (all changes happen, or none).
@@ -510,6 +511,10 @@ export function moveItems(ids, parentId) {
       if (!item || (parent && !canHold(parent, item)) || kindOf(item) === 'book') {
         return;                                                    // wrong kind of item for this holder: skipped
       }
+      // A volume can never go inside itself, or inside a volume that is inside it (that would make a loop nobody could open)
+      if (parent && (parent.id === item.id || descendantsOf(records, item.id).some(function (inner) { return inner.id === parent.id; }))) {
+        return;
+      }
       item.parentId = parent ? parent.id : null;
       item.order = parent ? order++ : 0;
       item.updatedAt = Date.now();
@@ -583,10 +588,18 @@ export function trashContainer(id, mode) {
         }
       });
     } else {
+      // Keep what is inside: it steps up to whatever held the container, when that can hold it (volumes and scripts
+      // inside a volume that lives in another volume). Otherwise it stands alone, loose.
+      const holder = container.parentId ? records.find(function (record) { return record.id === container.parentId && !record.deleted; }) : null;
       records.forEach(function (record) {
         if (record.parentId === id && !record.deleted) {
-          record.parentId = null;
-          record.order = 0;
+          if (holder && canHold(holder, record)) {
+            record.parentId = holder.id;
+            record.order = nextOrder(records, holder.id);
+          } else {
+            record.parentId = null;
+            record.order = 0;
+          }
           record.updatedAt = now;
           store.put(record);
         }
