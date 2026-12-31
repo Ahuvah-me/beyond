@@ -12,6 +12,7 @@ startAtmosphere();
 import { startLayout } from './layout.js';                       // the page size (full, centred, narrow, compact)
 startLayout();                                                    // apply the saved page size as soon as the app starts
 import './today.js';                                              // counts the words written today
+import './pages.js';                                            // full pages over the writing area (Profile, Streak, Homework For Life)
 import './prompt-bar.js';                                          // the writing prompt above the paper
 import './strip.js';                                               // the strip above the prompt
 import './mini-logo.js';                                           // which little quill drawing is your mini logo

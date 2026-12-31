@@ -3,6 +3,7 @@
 
 import { getTodayWords } from './today.js';
 import { loadLayout } from './layout.js';
+import { showPage } from './pages.js';
 
 const wordsChip = document.getElementById('strip-words');
 const wordsNumber = document.getElementById('words-number');       // the bold number
@@ -159,10 +160,8 @@ document.addEventListener('keydown', function (event) {
   }
 });
 
-// ---- 5. Streak (a placeholder until the streak feature is built) ----
-streakChip.addEventListener('click', function () {
-  showMessage('Streaks are coming: they count the days you write, and a missed day takes one off instead of wiping everything.');
-});
+// ---- 5. Streak: opens its own page (a placeholder until the streak feature is built) ----
+streakChip.addEventListener('click', function () { showPage('streak'); });   // the Streak page (a placeholder for now)
 
 // ---- 6. Keep everything fresh ----
 document.addEventListener('beyond:today', drawWords);

@@ -51,8 +51,8 @@
 
     <!-- ASIDE: the notes, shown like Chrome's vertical tabs. Each note is a tab; the open note joins the page with curved shoulders. -->
     <aside class="sidebar" id="sidebar" aria-label="Your notes">
-      <!-- YOUR PROFILE: your mini logo, name and title, above the app name. Opens the Profile box (profile.js). -->
-      <button type="button" class="profile-row" id="profile-button" aria-haspopup="dialog" title="Your profile">
+      <!-- YOUR PROFILE: your mini logo, name and title, above the app name. Opens the Profile page (profile.js). -->
+      <button type="button" class="profile-row" id="profile-button" title="Your profile">
         <span class="profile-avatar mini-mark" aria-hidden="true"></span>
         <span class="profile-text">
           <span class="profile-name" id="profile-name">Add your name</span>
@@ -100,7 +100,7 @@
       <!-- THE ONE TOP STRIP: streak, sprint and focus on the left, the atmosphere button in the top right corner. -->
       <header class="topbar" id="topbar">
         <div class="topbar-tools" id="strip" aria-label="Writing tools">
-          <button type="button" class="strip-chip" id="strip-streak" title="Streak (coming soon)" aria-label="Streak (coming soon)">
+          <button type="button" class="strip-chip" id="strip-streak" title="Streak" aria-label="Streak">
             <!-- Your mini logo: a quill in an ink pot at first, the Beyond quill once earned (mini-logo.js) -->
             <span class="strip-mark mini-mark" aria-hidden="true"></span>
             <span>Streak</span>
@@ -212,10 +212,11 @@
   </div>
 
   <!-- PHONE ONLY: the bottom tabs -->
-  <!-- Bottom tabs: only Notes and Me. Write lives in the arc around Notes; Streak and Profile live in the arc around Me.
-       The two empty middle slots are kept free for Homework For Life and the Hub. -->
+  <!-- Bottom tabs: Notes, Homework For Life and Me. Write lives in the arc around Notes; Streak and Profile live in the arc around Me.
+       The slot between Homework and Me is kept for the Hub. -->
   <nav class="phone-tabs" id="phone-tabs" aria-label="Main">
     <button type="button" data-tab="notes" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h10" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>Notes</span></button>
+    <button type="button" data-tab="homework" aria-label="Homework For Life"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M5 5h14v15H5zM5 10h14M9 3v4M15 3v4M9 14.5l2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>Homework</span></button>
     <button type="button" data-tab="me" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c1-4 4-6 8-6s7 2 8 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>Me</span></button>
   </nav>
 

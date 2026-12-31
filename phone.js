@@ -16,6 +16,7 @@
 //       The title in the top bar does the same double tap and long press, so a full page (no blank space) still has a way.
 
 import { openNewMenu, newScriptNearby } from './library.js';
+import { showPage, hidePage, currentPage } from './pages.js';      // Profile, Streak and Homework For Life pages
 import { listLibrary } from './storage.js';
 import { backupNow } from './backup.js';
 
@@ -180,6 +181,7 @@ let meArcWanted = false;
 function setTab(name) {
   closeMore();
   if (name === 'write') {
+    hidePage();                                                    // closes a Profile, Streak or Homework page
     document.getElementById('backdrop').click();                   // closes the notes page
     body.focus({ preventScroll: true });
   } else if (name === 'notes') {
@@ -187,7 +189,10 @@ function setTab(name) {
       document.getElementById('aside-tab').click();                // opens the notes page
     }
   } else if (name === 'streak') {
-    document.getElementById('strip-streak').click();               // shows the streak message for now
+    showPage('streak');                                            // its own page (a placeholder for now)
+  } else if (name === 'homework') {
+    document.getElementById('backdrop').click();                   // leave the notes page if it was open
+    showPage('homework');                                          // its own page (a placeholder for now)
   } else if (name === 'profile') {
     document.getElementById('profile-button').click();
   }
@@ -245,8 +250,11 @@ function refreshArcs() {
   scrim.classList.toggle('is-open', open.me);
   const notesTab = tabs.querySelector('[data-tab="notes"]');
   const meTab = tabs.querySelector('[data-tab="me"]');
+  const homeworkTab = tabs.querySelector('[data-tab="homework"]');
+  const page = currentPage();
   if (notesTab) { notesTab.classList.toggle('is-on', notesOpen); notesTab.setAttribute('aria-expanded', String(open.notes)); }
-  if (meTab) { meTab.classList.toggle('is-on', open.me); meTab.setAttribute('aria-expanded', String(open.me)); }
+  if (meTab) { meTab.classList.toggle('is-on', open.me || page === 'streak' || page === 'profile'); meTab.setAttribute('aria-expanded', String(open.me)); }
+  if (homeworkTab) { homeworkTab.classList.toggle('is-on', page === 'homework'); }
 }
 
 tabs.addEventListener('click', function (event) {
@@ -255,6 +263,12 @@ tabs.addEventListener('click', function (event) {
   closeMore();
   if (button.dataset.tab === 'write' || button.dataset.tab === 'streak') {
     setTab(button.dataset.tab);                                    // an older index.html still has these as tabs
+    return;
+  }
+  if (button.dataset.tab === 'homework') {
+    meArcWanted = false;
+    if (currentPage() === 'homework') { hidePage(); } else { setTab('homework'); }   // tap again to go back to writing
+    refreshArcs();
     return;
   }
   if (button.dataset.tab === 'me' && !arcs.me) {
@@ -293,7 +307,7 @@ new MutationObserver(function () {
   if (app.classList.contains('sidebar-closed')) { notesArcFolded = false; }   // next time the notes page opens, the arc comes out again
   refreshArcs();
 }).observe(app, { attributes: true, attributeFilter: ['class'] });
-new MutationObserver(refreshArcs).observe(document.documentElement, { attributes: true, attributeFilter: ['data-keyboard', 'data-bars', 'data-focus'] });
+new MutationObserver(refreshArcs).observe(document.documentElement, { attributes: true, attributeFilter: ['data-keyboard', 'data-bars', 'data-focus', 'data-page'] });
 window.addEventListener('resize', refreshArcs);
 refreshArcs();
 

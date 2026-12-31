@@ -17,7 +17,7 @@ const FILES = [
   './', 'index.html', 'style.css', 'handwriting.css', 'manifest.webmanifest',
   'app.js', 'storage.js', 'atmospheres.js', 'apply-atmosphere.js', 'atmosphere-picker.js', 'photos.js', 'layout.js',
   'prompts.js', 'prompt-bar.js', 'today.js', 'strip.js', 'editor.js', 'format-bar.js', 'search.js', 'backup.js',
-  'autoclose.js', 'refs.js', 'library.js', 'marks.js', 'mini-logo.js', 'profile.js', 'install.js', 'phone.js',
+  'autoclose.js', 'refs.js', 'library.js', 'marks.js', 'mini-logo.js', 'profile.js', 'install.js', 'phone.js', 'pages.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'
 ];
 

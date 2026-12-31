@@ -5,6 +5,7 @@
 // WHERE IT IS KEPT: in this browser only (localStorage, key "beyond-profile"). Your email is never sent anywhere.
 // HOW IT SHOWS: the imprint is a small footer at the bottom of the paper (see index.html: #imprint). The handwriting fonts are in handwriting.css.
 
+import { registerPage, showPage, hidePage } from './pages.js';   // the page frame the profile lives in
 import { repaintMarks, getLogoInfo, EARN_DAYS, AWAY_DAYS } from './mini-logo.js';
 import { drawMark } from './marks.js';
 
@@ -164,17 +165,11 @@ function checkbox(labelText, checked) {
 }
 
 function buildDialog() {
-  dialog = document.createElement('dialog');
-  dialog.className = 'dialog profile-dialog';
-  dialog.setAttribute('aria-labelledby', 'profile-heading');
+  // The profile is a page of its own (see pages.js), not a pop-up. The variable keeps its old name to keep the changes small.
+  dialog = document.createElement('div');
+  dialog.className = 'profile-page';
   const form = document.createElement('form');
-  form.method = 'dialog';
-
-  const heading = document.createElement('h2');
-  heading.className = 'dialog-title';
-  heading.id = 'profile-heading';
-  heading.textContent = 'Your profile';
-  form.appendChild(heading);
+  form.addEventListener('submit', function (event) { event.preventDefault(); hidePage(); });   // Done = back to writing
 
   const about = document.createElement('p');
   about.className = 'dialog-message';
@@ -272,7 +267,7 @@ function buildDialog() {
   buttons.appendChild(done);
   form.appendChild(buttons);
   dialog.appendChild(form);
-  document.body.appendChild(dialog);
+  registerPage('profile', { title: 'Profile', element: dialog });
 
   controls = { nameInput, titleInput, emailInput, emailProblem, on, wordsInput, showName, showTitle, sizeButtons, fontButtons, logoMark, logoText };
 
@@ -295,7 +290,6 @@ function buildDialog() {
   showName.box.addEventListener('change', function () { setProfile(Object.assign({}, profile, { imprint: Object.assign({}, profile.imprint, { showName: showName.box.checked }) })); });
   showTitle.box.addEventListener('change', function () { setProfile(Object.assign({}, profile, { imprint: Object.assign({}, profile.imprint, { showTitle: showTitle.box.checked }) })); });
   wordsInput.addEventListener('input', function () { setProfile(Object.assign({}, profile, { imprint: Object.assign({}, profile.imprint, { text: wordsInput.value }) })); refreshControls(true); });
-  dialog.addEventListener('close', function () { document.getElementById('profile-button').focus(); });
 }
 
 function refreshControls(keepTyping) {
@@ -339,9 +333,11 @@ function openProfile() {
   controls.showName.box.checked = profile.imprint.showName;
   controls.showTitle.box.checked = profile.imprint.showTitle;
   refreshControls();
-  document.dispatchEvent(new CustomEvent('beyond:profile-open'));   // install.js fills the "Install and offline" box
-  dialog.showModal();
-  controls.nameInput.focus();
+  showPage('profile');                                              // first put the page on screen...
+  document.dispatchEvent(new CustomEvent('beyond:profile-open'));   // ...then install.js can find and fill the "Install and offline" box
+  if (window.matchMedia('(pointer: fine)').matches) {
+    controls.nameInput.focus();                                     // not on a phone: it would pop the keyboard up before you have read anything
+  }
 }
 
 document.getElementById('profile-button').addEventListener('click', openProfile);
