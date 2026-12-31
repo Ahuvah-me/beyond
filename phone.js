@@ -15,7 +15,7 @@
 //       On your words a long press and a double tap keep doing what the phone normally does (select a word).
 //       The title in the top bar does the same double tap and long press, so a full page (no blank space) still has a way.
 
-import { openNewMenu } from './library.js';
+import { openNewMenu, newScriptNearby } from './library.js';
 import { listLibrary } from './storage.js';
 import { backupNow } from './backup.js';
 
@@ -102,7 +102,7 @@ showSub();
 // ---- 2. The buttons: each one presses an existing button or menu ----
 phMenu.addEventListener('click', function () { setTab('notes'); });
 phNew.addEventListener('click', function () { openNewMenu(phNew); });
-phPlus.addEventListener('click', function () { openNewMenu(phPlus); });
+phPlus.addEventListener('click', function () { newScriptNearby(); });   // the + in the bottom bar makes a new script and nothing else
 phAtmo.addEventListener('click', function () { document.getElementById('atmosphere-toggle').click(); });
 phFocus.addEventListener('click', function () { enterFocus(); });
 

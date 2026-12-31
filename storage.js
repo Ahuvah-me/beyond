@@ -458,7 +458,12 @@ function nextOrder(records, parentId) {
 }
 
 // Make a new volume or book. Gives back the new record.
-export function createContainer(kind, title, parentId) {
+// withStarter = true also makes the empty pages inside it, in the same transaction (all of it is made, or none of it):
+//   a book gets an empty volume, and that volume gets an empty script;
+//   a volume gets an empty script.
+// The empty ones have no title, so only the book or volume the person asked for needs a name. The new record carries
+// starterId: the id of the empty script, so the app can open it ready for writing.
+export function createContainer(kind, title, parentId, withStarter) {
   return changeLibrary(function (store, records) {
     const now = Date.now();
     const parent = parentId ? records.find(function (record) { return record.id === parentId && !record.deleted; }) : null;
@@ -476,6 +481,17 @@ export function createContainer(kind, title, parentId) {
     };
     container.order = nextOrder(records, container.parentId);
     store.put(container);
+    if (withStarter) {
+      let holderId = container.id;
+      if (container.kind === 'book') {
+        const volume = Object.assign(createNote(), { kind: 'volume', parentId: container.id, order: 1, createdAt: now, updatedAt: now });
+        store.put(volume);
+        holderId = volume.id;
+      }
+      const script = Object.assign(createNote(), { kind: 'script', parentId: holderId, order: 1, createdAt: now, updatedAt: now });
+      store.put(script);
+      container.starterId = script.id;                             // not stored: only handed back to the caller
+    }
     return container;
   });
 }

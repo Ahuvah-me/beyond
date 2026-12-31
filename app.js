@@ -741,6 +741,7 @@ async function afterLibraryChange() {
 initLibrary({
   refresh: renderNoteList,
   startNewScript: startNewNote,
+  openNote: openNote,                                                 // lets the library open the empty script it just made
   flush: saveNow,
   changed: afterLibraryChange,
   currentParentId: function () { return currentNote ? currentNote.parentId || null : null; }   // the volume that holds the open script

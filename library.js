@@ -470,14 +470,20 @@ async function askName(title, label, value, confirmLabel) {
   return answer ? answer.text : null;
 }
 
-async function makeContainer(kind, parentId) {
+// Ask for the name of the book or volume (the only thing that needs a name), make it, and give it its empty pages.
+// withStarter = false is for "move these scripts into a NEW volume", where the scripts being moved fill it.
+async function makeContainer(kind, parentId, withStarter) {
   const name = await askName(kind === 'book' ? 'New book' : 'New volume', 'Name', '', 'Create');
   if (name === null) {
     return null;
   }
   await hooks.flush();
-  const made = await createContainer(kind, name, parentId || null);
+  const made = await createContainer(kind, name, parentId || null, Boolean(withStarter));
   await changed();
+  if (made.starterId && hooks.openNote) {
+    requestReveal();                                                 // the list shows the inside of the new volume
+    await hooks.openNote(made.starterId);                            // and its empty script is open, ready to write in
+  }
   return made;
 }
 
@@ -515,7 +521,7 @@ async function chooseHolder(ids, holderKind) {
   }
   let targetId = answer.value;
   if (targetId === '__new__') {
-    const made = await makeContainer(holderKind, null);
+    const made = await makeContainer(holderKind, null, false);
     if (!made) {
       return false;
     }
@@ -575,6 +581,18 @@ async function deleteContainer(record) {
 }
 
 // ---- 6. The "New" menu and the row menus ----
+// The + in the phone's bottom bar: a new SCRIPT, nothing else. It goes next to the page you are on:
+// inside the same volume if the open page lives in one, otherwise as a loose script.
+export function newScriptNearby() {
+  const holderId = hooks.currentParentId ? hooks.currentParentId() : null;
+  const holder = holderId ? byId.get(holderId) : null;
+  if (holder && kindOf(holder) === 'volume') {
+    requestReveal();
+    return hooks.startNewScript(holder.id);
+  }
+  return hooks.startNewScript(null);
+}
+
 export function openNewMenu(anchor) {
   const here = folderId && browsing ? byId.get(folderId) : null;
   if (here && kindOf(here) === 'volume') {                           // inside a volume: new scripts go in it
@@ -584,14 +602,14 @@ export function openNewMenu(anchor) {
     ]);
   } else if (here) {                                                 // inside a book: new volumes go in it
     showMenu(anchor, [
-      { label: 'New volume here', run: function () { return makeContainer('volume', here.id); } },
+      { label: 'New volume here', run: function () { return makeContainer('volume', here.id, true); } },
       { label: 'Back to all notes', run: function () { goTo(null); } }
     ]);
   } else {
     showMenu(anchor, [
       { label: 'New script', run: function () { return hooks.startNewScript(null); } },
-      { label: 'New volume', run: function () { return makeContainer('volume', null); } },
-      { label: 'New book', run: function () { return makeContainer('book', null); } }
+      { label: 'New volume', run: function () { return makeContainer('volume', null, true); } },
+      { label: 'New book', run: function () { return makeContainer('book', null, true); } }
     ]);
   }
 }
@@ -618,7 +636,7 @@ function menuForRecord(anchor, record) {
     }
     entries.push({ label: 'Delete...', danger: true, run: function () { return deleteContainer(record); } });
   } else {
-    entries.push({ label: 'Add a volume here', run: function () { return makeContainer('volume', record.id); } });
+    entries.push({ label: 'Add a volume here', run: function () { return makeContainer('volume', record.id, true); } });
     entries.push({ label: 'Rename', run: function () { return renameContainer(record); } });
     entries.push({ label: 'Delete...', danger: true, run: function () { return deleteContainer(record); } });
   }
