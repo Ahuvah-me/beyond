@@ -2141,3 +2141,80 @@ textarea {
 }
 .placeholder-list { margin: 0; padding-left: 1.2rem; color: var(--soft-text-colour); }
 .placeholder-list li { margin: 0.25rem 0; overflow-wrap: anywhere; }
+/* ===== Step 12: Homework For Life (the real page) ===== */
+.hw-page { display: block; }
+.hw-date { margin: 0.1rem 0 0; font-size: 1.05rem; font-weight: 600; }
+.hw-time { margin: 0.15rem 0 0.7rem; font-size: 0.85rem; color: var(--soft-text-colour); }
+.hw-box {
+  display: block;
+  width: 100%;
+  min-height: 7rem;
+  padding: 0.7rem 0.8rem;
+  box-sizing: border-box;
+  border: 1px solid var(--line-colour);
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;                      /* 16px or more, so a phone does not zoom in when you tap */
+  line-height: 1.5;
+  resize: vertical;
+}
+.hw-box:focus-visible, .hw-search:focus-visible { outline: 2px solid var(--accent-colour); outline-offset: 2px; }
+.hw-status { min-height: 1.2rem; margin: 0.4rem 0 0; font-size: 0.85rem; color: var(--soft-text-colour); }
+.hw-count-row { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; }
+.hw-count-number { font-size: 2rem; line-height: 1; color: var(--accent-colour); }
+.hw-count-label { color: var(--soft-text-colour); }
+.hw-count-note { margin: 0.4rem 0 0; font-size: 0.9rem; color: var(--soft-text-colour); }
+.hw-search {
+  display: block;
+  width: 100%;
+  margin: 0.2rem 0 0.7rem;
+  padding: 0.6rem 0.8rem;
+  box-sizing: border-box;
+  border: 1px solid var(--line-colour);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;
+}
+.hw-list { list-style: none; margin: 0; padding: 0; }
+.hw-item { padding: 0.65rem 0; border-top: 1px solid var(--line-colour); }
+.hw-item:first-child { border-top: none; }
+.hw-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.15rem 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.hw-item-head:focus-visible { outline: 2px solid var(--accent-colour); outline-offset: 2px; border-radius: 6px; }
+.hw-item-date { font-weight: 600; overflow-wrap: anywhere; }
+.hw-item-time { flex: none; font-size: 0.85rem; color: var(--soft-text-colour); }
+.hw-snippet { margin: 0.2rem 0 0; color: var(--soft-text-colour); font-size: 0.95rem; overflow-wrap: anywhere; }
+.hw-hit { background: color-mix(in srgb, var(--accent-colour) 30%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+.hw-item .hw-box { margin-top: 0.5rem; }
+.hw-item-actions { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; margin-top: 0.5rem; }
+.hw-item-edited { font-size: 0.8rem; color: var(--soft-text-colour); }
+.hw-delete {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--line-colour);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.hw-delete:hover { background: var(--active-background); }
+.hw-delete.is-armed { background: var(--error-colour, #a8211a); border-color: var(--error-colour, #a8211a); color: #fff; }
+.hw-delete:focus-visible { outline: 2px solid var(--accent-colour); outline-offset: 2px; }
+.hw-about { margin-top: 0.2rem; }

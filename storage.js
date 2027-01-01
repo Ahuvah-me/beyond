@@ -4,9 +4,10 @@
 
 // ---- 1. Settings: names we use in several places ----
 const DB_NAME = 'beyond';      // the name of our database
-const DB_VERSION = 3;          // the version of its structure; raise it when the structure changes (2 = the photos store was added, 3 = the glossary store)
+const DB_VERSION = 4;          // the version of its structure; raise it when the structure changes (2 = the photos store was added, 3 = the glossary store, 4 = the Homework For Life moments store)
 const STORE_NAME = 'notes';    // the "table" inside the database where notes live (called an object store)
 const IMAGE_STORE ='images'    // a second "table": the person's own photos for atmospheres
+const MOMENT_STORE = 'moments';   // a fourth "table": one Homework For Life moment per day
 const GLOSSARY_STORE = 'glossary'   // a third "table": words with a reference that shows wherever the word appears
 
 // ---- 2. Opening the database ----
@@ -35,6 +36,9 @@ function openDatabase() {
       }
       if (!database.objectStoreNames.contains(IMAGE_STORE)) {
         database.createObjectStore(IMAGE_STORE, { keyPath: 'id' });   // photos are found by their id too
+      }
+      if (!database.objectStoreNames.contains(MOMENT_STORE)) {
+        database.createObjectStore(MOMENT_STORE, { keyPath: 'id' });   // a moment is found by its id ("m:2027-01-01")
       }
       if (!database.objectStoreNames.contains(GLOSSARY_STORE)) {
         database.createObjectStore(GLOSSARY_STORE, { keyPath: 'id' });   // glossary words are found by their id
@@ -395,6 +399,57 @@ export async function mergeGlossary(entries) {
   return new Promise(function (resolve, reject) {
     const transaction = database.transaction(GLOSSARY_STORE, 'readwrite');
     const store = transaction.objectStore(GLOSSARY_STORE);
+    let changed = 0;
+
+    entries.forEach(function (entry) {
+      const request = store.get(entry.id);
+      request.onsuccess = function () {
+        if (!request.result || entry.updatedAt > request.result.updatedAt) {
+          store.put(entry);
+          changed += 1;
+        }
+      };
+    });
+
+    transaction.oncomplete = function () { resolve(changed); };
+    transaction.onerror = function () { reject(transaction.error); };
+    transaction.onabort = function () { reject(transaction.error); };
+  });
+}
+
+// ---- 16b. Homework For Life moments (used by homework.js and backup.js) ----
+// A moment: { id: 'm:2027-01-01', day: '2027-01-01', text, createdAt, updatedAt }. There is one per day.
+async function withMomentStore(mode, action) {
+  const database = await openDatabase();
+
+  return new Promise(function (resolve, reject) {
+    const transaction = database.transaction(MOMENT_STORE, mode);
+    const request = action(transaction.objectStore(MOMENT_STORE));
+    transaction.oncomplete = function () { resolve(request.result); };
+    transaction.onerror = function () { reject(transaction.error); };
+    transaction.onabort = function () { reject(transaction.error); };
+  });
+}
+
+export function listMoments() {
+  return withMomentStore('readonly', function (store) { return store.getAll(); });
+}
+
+export function saveMoment(moment) {
+  return withMomentStore('readwrite', function (store) { return store.put(moment); });
+}
+
+export function deleteMoment(id) {
+  return withMomentStore('readwrite', function (store) { return store.delete(id); });
+}
+
+// Merge moments from a backup: a new day is added; a day that is here is replaced only if the backup's copy is newer.
+export async function mergeMoments(entries) {
+  const database = await openDatabase();
+
+  return new Promise(function (resolve, reject) {
+    const transaction = database.transaction(MOMENT_STORE, 'readwrite');
+    const store = transaction.objectStore(MOMENT_STORE);
     let changed = 0;
 
     entries.forEach(function (entry) {

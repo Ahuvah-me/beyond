@@ -16,6 +16,7 @@ import './pages.js';                                            // full pages ov
 import './prompt-bar.js';                                          // the writing prompt above the paper
 import './strip.js';                                               // the strip above the prompt
 import './mini-logo.js';                                           // which little quill drawing is your mini logo
+import './homework.js';                                          // the Homework For Life page
 import './phone.js';                                             // the phone layout and the writing-area gestures
 import './install.js';                                           // install as an app, offline use, backup reminder
 import './profile.js';                                             // your profile, and the handwritten imprint on the page

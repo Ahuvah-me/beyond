@@ -168,39 +168,6 @@ function statRow(label, value) {
   });
 })();
 
-// Homework For Life
-(function buildHomework() {
-  const icon = element('span', 'placeholder-mark');
-  icon.setAttribute('aria-hidden', 'true');
-  icon.innerHTML = '<svg viewBox="0 0 24 24" width="44" height="44" focusable="false"><path d="M5 5h14v15H5zM5 10h14M9 3v4M15 3v4M9 14.5l2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
-  const page = placeholderShell(icon, 'A page of its own for the moments worth keeping.');
-  page.hidden = true;
-  const about = element('div', 'placeholder-card');
-  about.append(
-    element('h3', 'placeholder-subtitle', 'How it will work'),
-    element('p', null, 'Each day you write down what felt story-worthy or notable. The day, date and time are recorded for you.'),
-    element('p', null, 'It comes from the Homework For Life practice in Matthew Dicks\u2019s book Story Worthy.')
-  );
-  const sample = element('div', 'placeholder-card');
-  const when = element('p', 'placeholder-when');
-  const entry = document.createElement('textarea');
-  entry.className = 'placeholder-entry';
-  entry.rows = 3;
-  entry.disabled = true;
-  entry.placeholder = 'What felt story-worthy today?';
-  entry.setAttribute('aria-label', 'Preview of a daily entry (not available yet)');
-  sample.append(element('h3', 'placeholder-subtitle', 'A preview'), when, entry);
-  page.append(about, sample);
-
-  registerPage('homework', {
-    title: 'Homework For Life',
-    element: page,
-    onShow: function () {
-      when.textContent = new Date().toLocaleString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' });
-    }
-  });
-})();
-
 // Hub: a community of writers (not a gallery of write-ups)
 (function buildHub() {
   const icon = element('span', 'placeholder-mark');

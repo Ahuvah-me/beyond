@@ -305,6 +305,14 @@ scrim.addEventListener('pointerdown', function () { meArcWanted = false; refresh
 document.addEventListener('keydown', function (event) {
   if (event.key === 'Escape' && meArcWanted) { meArcWanted = false; refreshArcs(); }
 });
+// Whatever opens a page (Streak, Profile, Homework, Hub) on a phone, the notes page steps aside first,
+// so a page can never open hidden underneath it.
+document.addEventListener('beyond:page', function (event) {
+  if (event.detail && event.detail.name && window.matchMedia('(max-width: 699px)').matches &&
+      !app.classList.contains('sidebar-closed')) {
+    document.getElementById('backdrop').click();                   // closes the notes page
+  }
+});
 new MutationObserver(function () {
   if (app.classList.contains('sidebar-closed')) { notesArcFolded = false; }   // next time the notes page opens, the arc comes out again
   refreshArcs();

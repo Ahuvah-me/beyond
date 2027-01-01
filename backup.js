@@ -5,7 +5,7 @@
 // FILE: one .json file holding { notes, photos, settings }. Photos are stored inside it as text (base64), so it is ONE file.
 // RESTORE = MERGE: notes that are not on this device are added; a note that exists on both keeps the NEWER edit. Nothing is deleted.
 
-import { listAllNotes, listImages, mergeNotes, mergeImages, listGlossary, mergeGlossary } from './storage.js';
+import { listAllNotes, listImages, mergeNotes, mergeImages, listGlossary, mergeGlossary, listMoments, mergeMoments } from './storage.js';
 import { sanitizeHtml } from './editor.js';
 import { normaliseLayout } from './layout.js';
 import { normaliseProfile, getProfile, setProfile } from './profile.js';       // your profile and imprint
@@ -102,6 +102,7 @@ export function lastBackupText() {
   }
   return 'Last backup: ' + (days === 1 ? 'yesterday' : days + ' days ago') + '.';
 }
+
 // How many whole days since the last backup (null = never). Used by the backup reminder in install.js.
 export function backupAgeDays() {
   let when = null;
@@ -127,6 +128,7 @@ async function makeBackup() {
     const notes = await listAllNotes();
     const images = await listImages();
     const glossary = await listGlossary();
+    const moments = await listMoments();
     const photos = [];
     for (const image of images) {
       photos.push({
@@ -141,6 +143,7 @@ async function makeBackup() {
       notes: notes,
       photos: photos,
       glossary: glossary,
+      moments: moments,
       settings: {
         atmosphere: readSetting(SETTING_KEYS.atmosphere),
         layout: readSetting(SETTING_KEYS.layout),
@@ -163,7 +166,7 @@ async function makeBackup() {
     } catch (error) {
       // storage blocked: the file is still saved
     }
-    message = 'Backup saved to your downloads: ' + describeNotes(notes) + ', ' + plural(photos.length, 'photo', 'photos') + ', ' + plural(glossary.length, 'glossary word', 'glossary words') + ' (' + formatSize(blob.size) + ').';
+    message = 'Backup saved to your downloads: ' + describeNotes(notes) + ', ' + plural(photos.length, 'photo', 'photos') + ', ' + plural(glossary.length, 'glossary word', 'glossary words') + ', ' + plural(moments.length, 'Homework moment', 'Homework moments') + ' (' + formatSize(blob.size) + ').';
   } catch (error) {
     console.error('Backup failed:', error);
     message = "Couldn't make the backup. Your device storage may be full.";
@@ -230,6 +233,19 @@ function cleanGlossaryEntry(raw) {
   };
 }
 
+function cleanMoment(raw) {
+  if (!raw || typeof raw.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw.day) || typeof raw.text !== 'string' || raw.text.trim() === '') {
+    return null;
+  }
+  return {
+    id: 'm:' + raw.day,
+    day: raw.day,
+    text: raw.text.slice(0, 20000),
+    createdAt: Number.isFinite(raw.createdAt) ? raw.createdAt : 0,
+    updatedAt: Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0
+  };
+}
+
 function cleanPhoto(raw) {
   if (!raw || typeof raw.id !== 'string' || typeof raw.data !== 'string' || !/^data:image\/(jpeg|png|webp);base64,/.test(raw.data)) {
     return null;                                                    // only ordinary picture data is accepted
@@ -266,10 +282,12 @@ async function readBackupFile(file) {
     const notes = data.notes.map(cleanNote).filter(Boolean);
     const photos = (Array.isArray(data.photos) ? data.photos : []).map(cleanPhoto).filter(Boolean);
     const glossary = (Array.isArray(data.glossary) ? data.glossary : []).map(cleanGlossaryEntry).filter(Boolean);
+    const moments = (Array.isArray(data.moments) ? data.moments : []).map(cleanMoment).filter(Boolean);
     pending = {
       notes: notes,
       photos: photos,
       glossary: glossary,
+      moments: moments,
       settings: data.settings && typeof data.settings === 'object' ? data.settings : {},
       savedAt: Number.isFinite(data.savedAt) ? data.savedAt : null,
       withSettings: true
@@ -301,6 +319,7 @@ async function restore() {
     const photosAdded = await mergeImages(records);                 // photos first, so a restored atmosphere can find its picture
     const result = await mergeNotes(job.notes);
     await mergeGlossary(job.glossary);
+    await mergeMoments(job.moments);
 
     if (job.withSettings) {
       const s = job.settings;
@@ -384,14 +403,14 @@ function render() {
   title.className = 'option-group-title';
   title.textContent = 'Backup';
   container.append(title);
-  container.append(paragraph('Your writing lives only on this device. A backup file is your safety copy. It holds your notes, trash, photos, glossary and settings, and it is never uploaded anywhere.', 'option-group-hint'));
+  container.append(paragraph('Your writing lives only on this device. A backup file is your safety copy. It holds your notes, trash, photos, glossary, Homework For Life moments and settings, and it is never uploaded anywhere.', 'option-group-hint'));
   container.append(paragraph(lastBackupText(), 'option-group-hint backup-last'));
 
   if (pending) {
     const box = document.createElement('div');
     box.className = 'backup-confirm';
     const when = pending.savedAt ? ' saved on ' + new Date(pending.savedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-    box.append(paragraph('This backup' + when + ' has ' + describeNotes(pending.notes) + ', ' + plural(pending.photos.length, 'photo', 'photos') + ' and ' + plural(pending.glossary.length, 'glossary word', 'glossary words') + '.', 'backup-summary'));
+    box.append(paragraph('This backup' + when + ' has ' + describeNotes(pending.notes) + ', ' + plural(pending.photos.length, 'photo', 'photos') + ', ' + plural(pending.glossary.length, 'glossary word', 'glossary words') + ' and ' + plural(pending.moments.length, 'Homework moment', 'Homework moments') + '.', 'backup-summary'));
     box.append(paragraph('Nothing on this device is deleted. Notes you do not have are added; if a note is in both, the newer edit is kept.', 'option-group-hint'));
 
     const label = document.createElement('label');
