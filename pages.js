@@ -105,7 +105,7 @@ if (app) {
   }).observe(app, { attributes: true, attributeFilter: ['class'] });
 }
 
-// ---- 3. Two placeholder pages (the real features come later; these say what is planned) ----
+// ---- 3. Placeholder pages: Streak, Homework For Life and the Hub (the real features come later; these say what is planned) ----
 function element(tag, className, text) {
   const node = document.createElement(tag);
   if (className) { node.className = className; }
@@ -199,4 +199,27 @@ function statRow(label, value) {
       when.textContent = new Date().toLocaleString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' });
     }
   });
+})();
+
+// Hub: a community of writers (not a gallery of write-ups)
+(function buildHub() {
+  const icon = element('span', 'placeholder-mark');
+  icon.setAttribute('aria-hidden', 'true');
+  icon.innerHTML = '<svg viewBox="0 0 24 24" width="44" height="44" focusable="false"><path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c.6-3 3-4.5 6-4.5s5.4 1.5 6 4.5M16.5 10a2.5 2.5 0 1 0 0-5M17.5 14.7c1.8.4 3.1 1.7 3.5 4.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
+  const page = placeholderShell(icon, 'A place where writers come together.');
+  page.hidden = true;
+  const about = element('div', 'placeholder-card');
+  about.append(
+    element('h3', 'placeholder-subtitle', 'What it is for'),
+    element('p', null, 'The Hub is a community of Beyond writers: a place to share work, discuss it, think on it together, and more.'),
+    element('p', null, 'It needs accounts, so it arrives in a later version. Until then, your writing stays on this device.')
+  );
+  const planned = element('div', 'placeholder-card');
+  const list = element('ul', 'placeholder-list');
+  ['Share your work', 'Discuss and respond to other writers', 'Think on works together', 'More activities to come'].forEach(function (line) {
+    list.appendChild(element('li', null, line));
+  });
+  planned.append(element('h3', 'placeholder-subtitle', 'What you will be able to do'), list);
+  page.append(about, planned);
+  registerPage('hub', { title: 'Hub', element: page });
 })();

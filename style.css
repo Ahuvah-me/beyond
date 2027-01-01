@@ -2136,5 +2136,8 @@ textarea {
   :root[data-bars="off"] .page-view, :root[data-focus="on"] .page-view { display: none; }
   .phone-tabs button { width: 4.6rem; }
   .phone-tabs button[data-tab="homework"] { grid-column: 2; }
+  .phone-tabs button[data-tab="hub"] { grid-column: 3; }
   .phone-tabs button[data-tab="me"] { grid-column: 4; }
 }
+.placeholder-list { margin: 0; padding-left: 1.2rem; color: var(--soft-text-colour); }
+.placeholder-list li { margin: 0.25rem 0; overflow-wrap: anywhere; }

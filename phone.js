@@ -190,9 +190,9 @@ function setTab(name) {
     }
   } else if (name === 'streak') {
     showPage('streak');                                            // its own page (a placeholder for now)
-  } else if (name === 'homework') {
+  } else if (name === 'homework' || name === 'hub') {
     document.getElementById('backdrop').click();                   // leave the notes page if it was open
-    showPage('homework');                                          // its own page (a placeholder for now)
+    showPage(name);                                                // its own page (a placeholder for now)
   } else if (name === 'profile') {
     document.getElementById('profile-button').click();
   }
@@ -251,10 +251,12 @@ function refreshArcs() {
   const notesTab = tabs.querySelector('[data-tab="notes"]');
   const meTab = tabs.querySelector('[data-tab="me"]');
   const homeworkTab = tabs.querySelector('[data-tab="homework"]');
+  const hubTab = tabs.querySelector('[data-tab="hub"]');
   const page = currentPage();
   if (notesTab) { notesTab.classList.toggle('is-on', notesOpen); notesTab.setAttribute('aria-expanded', String(open.notes)); }
   if (meTab) { meTab.classList.toggle('is-on', open.me || page === 'streak' || page === 'profile'); meTab.setAttribute('aria-expanded', String(open.me)); }
   if (homeworkTab) { homeworkTab.classList.toggle('is-on', page === 'homework'); }
+  if (hubTab) { hubTab.classList.toggle('is-on', page === 'hub'); }
 }
 
 tabs.addEventListener('click', function (event) {
@@ -265,9 +267,9 @@ tabs.addEventListener('click', function (event) {
     setTab(button.dataset.tab);                                    // an older index.html still has these as tabs
     return;
   }
-  if (button.dataset.tab === 'homework') {
+  if (button.dataset.tab === 'homework' || button.dataset.tab === 'hub') {
     meArcWanted = false;
-    if (currentPage() === 'homework') { hidePage(); } else { setTab('homework'); }   // tap again to go back to writing
+    if (currentPage() === button.dataset.tab) { hidePage(); } else { setTab(button.dataset.tab); }   // tap again to go back to writing
     refreshArcs();
     return;
   }
