@@ -11,48 +11,11 @@
 
 import { registerPage } from './pages.js';
 import { listMoments, saveMoment, deleteMoment } from './storage.js';
+import { el, dayKeyOf, longDate, timeOf, plain, plural } from './hw-util.js';
+import { createReflections } from './reflections.js';
 
 const SAVE_DELAY_MS = 600;              // how long after you stop typing the moment is saved
 const MAX_LENGTH = 20000;               // the longest a moment can be, in characters
-
-// ---- 1. Small helpers ----
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) { node.className = className; }
-  if (text) { node.textContent = text; }
-  return node;
-}
-
-function pad(number) {
-  return String(number).padStart(2, '0');
-}
-
-// A day is written "2027-01-01" in the device's own time zone, so "today" changes at your midnight.
-function dayKeyOf(date) {
-  return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
-}
-
-function dateOfKey(key) {
-  const parts = key.split('-').map(Number);
-  return new Date(parts[0], parts[1] - 1, parts[2]);
-}
-
-function longDate(key) {
-  return dateOfKey(key).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-}
-
-function timeOf(stamp) {
-  return new Date(stamp).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-}
-
-// Lower case and no accents, so "cafe" finds "Café" (the same rule the notes search uses).
-function plain(text) {
-  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-}
-
-function plural(count, one, many) {
-  return count + ' ' + (count === 1 ? one : many);
-}
 
 // ---- 2. The data in memory ----
 let moments = [];                        // every moment, newest day first
@@ -107,8 +70,36 @@ const list = el('ul', 'hw-list');
 const empty = el('p', 'placeholder-note hw-empty');
 listCard.append(el('h3', 'placeholder-subtitle', 'Earlier days'), search, list, empty);
 
+// The weekly, monthly and yearly reflections (see reflections.js). "baseline" is the first day the feature was used,
+// so a brand-new user is not asked about weeks that happened before they began.
+const START_KEY = 'beyond-hw-start';
+function baseline() {
+  let stored = '';
+  try { stored = localStorage.getItem(START_KEY) || ''; } catch (error) { /* storage blocked: use today */ }
+  if (!stored) {
+    stored = dayKeyOf(new Date());
+    try { localStorage.setItem(START_KEY, stored); } catch (error) { /* ignore */ }
+  }
+  const first = moments.length ? moments[moments.length - 1].day : stored;      // moments are newest first
+  return first < stored ? first : stored;
+}
+const reflections = createReflections({
+  getMoments: function () { return moments; },
+  baseline: baseline,
+  onChange: markDue
+});
+
+// A small dot on the Homework tab while a reflection is waiting.
+function markDue() {
+  const tab = document.querySelector('[data-tab="homework"]');
+  if (!tab) { return; }
+  const waiting = reflections.dueCount();
+  tab.dataset.due = waiting > 0 ? '1' : '0';
+  tab.title = waiting > 0 ? 'Homework For Life: a reflection is waiting' : '';
+}
+
 const about = el('p', 'placeholder-note hw-about', 'From the Homework For Life practice in Matthew Dicks\u2019s book Story Worthy. One moment a day, kept on this device and included in your backup.');
-page.append(todayCard, countCard, listCard, about);
+page.append(reflections.dueBox, todayCard, countCard, listCard, reflections.listCard, about);
 
 // ---- 4. Saving ----
 function setStatus(text) {
@@ -163,6 +154,7 @@ async function flush(key, box) {
 }
 
 function flushAll() {
+  reflections.flush();
   Object.keys(timers).forEach(function (key) {
     const box = key === todayKey ? todayBox : list.querySelector('textarea[data-day="' + key + '"]');
     if (box) { flush(key, box); }
@@ -333,6 +325,8 @@ async function load() {
   paintToday(true);
   paintCount();
   paintList(false);
+  await reflections.refresh();
+  markDue();
 }
 
 registerPage('homework', {
@@ -346,3 +340,15 @@ registerPage('homework', {
     });
   }
 });
+
+// At startup, read the data once so the tab's dot is right before the page is ever opened.
+// (If the start day is not stored yet, baseline() stores today, so this also marks the first day of use.)
+function startUp() {
+  load().catch(function (error) { console.error('Homework For Life could not start:', error); });
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', startUp);
+} else {
+  startUp();
+}
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { markDue(); } });

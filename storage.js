@@ -4,9 +4,10 @@
 
 // ---- 1. Settings: names we use in several places ----
 const DB_NAME = 'beyond';      // the name of our database
-const DB_VERSION = 4;          // the version of its structure; raise it when the structure changes (2 = the photos store was added, 3 = the glossary store, 4 = the Homework For Life moments store)
+const DB_VERSION = 5;          // the version of its structure; raise it when the structure changes (2 = the photos store was added, 3 = the glossary store, 4 = the Homework For Life moments store, 5 = the reflections store)
 const STORE_NAME = 'notes';    // the "table" inside the database where notes live (called an object store)
 const IMAGE_STORE ='images'    // a second "table": the person's own photos for atmospheres
+const REFLECTION_STORE = 'reflections';   // a fifth "table": weekly, monthly and yearly reflections and their questions
 const MOMENT_STORE = 'moments';   // a fourth "table": one Homework For Life moment per day
 const GLOSSARY_STORE = 'glossary'   // a third "table": words with a reference that shows wherever the word appears
 
@@ -36,6 +37,9 @@ function openDatabase() {
       }
       if (!database.objectStoreNames.contains(IMAGE_STORE)) {
         database.createObjectStore(IMAGE_STORE, { keyPath: 'id' });   // photos are found by their id too
+      }
+      if (!database.objectStoreNames.contains(REFLECTION_STORE)) {
+        database.createObjectStore(REFLECTION_STORE, { keyPath: 'id' });   // found by id ("r:week:2027-01-03" or "q:week")
       }
       if (!database.objectStoreNames.contains(MOMENT_STORE)) {
         database.createObjectStore(MOMENT_STORE, { keyPath: 'id' });   // a moment is found by its id ("m:2027-01-01")
@@ -450,6 +454,54 @@ export async function mergeMoments(entries) {
   return new Promise(function (resolve, reject) {
     const transaction = database.transaction(MOMENT_STORE, 'readwrite');
     const store = transaction.objectStore(MOMENT_STORE);
+    let changed = 0;
+
+    entries.forEach(function (entry) {
+      const request = store.get(entry.id);
+      request.onsuccess = function () {
+        if (!request.result || entry.updatedAt > request.result.updatedAt) {
+          store.put(entry);
+          changed += 1;
+        }
+      };
+    });
+
+    transaction.oncomplete = function () { resolve(changed); };
+    transaction.onerror = function () { reject(transaction.error); };
+    transaction.onabort = function () { reject(transaction.error); };
+  });
+}
+
+// ---- 16c. Reflections (used by reflections.js and backup.js) ----
+// Two kinds of record share this store: a reflection ({ id:'r:week:2027-01-03', type:'reflection', kind, key, start, end, status,
+// answers:[{q,a}], createdAt, updatedAt }) and a set of questions ({ id:'q:week', type:'questions', kind, list, updatedAt }).
+async function withReflectionStore(mode, action) {
+  const database = await openDatabase();
+
+  return new Promise(function (resolve, reject) {
+    const transaction = database.transaction(REFLECTION_STORE, mode);
+    const request = action(transaction.objectStore(REFLECTION_STORE));
+    transaction.oncomplete = function () { resolve(request.result); };
+    transaction.onerror = function () { reject(transaction.error); };
+    transaction.onabort = function () { reject(transaction.error); };
+  });
+}
+
+export function listReflections() {
+  return withReflectionStore('readonly', function (store) { return store.getAll(); });
+}
+
+export function saveReflection(record) {
+  return withReflectionStore('readwrite', function (store) { return store.put(record); });
+}
+
+// Merge from a backup: a new record is added; one that is here is replaced only if the backup's copy is newer.
+export async function mergeReflections(entries) {
+  const database = await openDatabase();
+
+  return new Promise(function (resolve, reject) {
+    const transaction = database.transaction(REFLECTION_STORE, 'readwrite');
+    const store = transaction.objectStore(REFLECTION_STORE);
     let changed = 0;
 
     entries.forEach(function (entry) {

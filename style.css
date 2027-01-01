@@ -2218,3 +2218,53 @@ textarea {
 .hw-delete.is-armed { background: var(--error-colour, #a8211a); border-color: var(--error-colour, #a8211a); color: #fff; }
 .hw-delete:focus-visible { outline: 2px solid var(--accent-colour); outline-offset: 2px; }
 .hw-about { margin-top: 0.2rem; }
+/* ===== Step 12b: reflections on the Homework For Life page ===== */
+.hw-due-card { border-color: var(--accent-colour); }
+.hw-form { margin-top: 0.3rem; }
+.hw-question { display: block; margin: 0.9rem 0 0; font-weight: 600; }
+.hw-question .hw-box { margin-top: 0.4rem; min-height: 5rem; font-weight: 400; }
+.hw-moments { margin: 0.4rem 0 0; font-size: 0.92rem; color: var(--soft-text-colour); }
+.hw-moments summary { cursor: pointer; padding: 0.2rem 0; }
+.hw-moments summary:focus-visible { outline: 2px solid var(--accent-colour); outline-offset: 2px; border-radius: 6px; }
+.hw-moment-list { margin: 0.4rem 0 0; padding-left: 1.1rem; }
+.hw-moment-list li { margin: 0.3rem 0; overflow-wrap: anywhere; }
+.hw-due-card .hw-item-actions { margin-top: 0.8rem; justify-content: flex-end; flex-wrap: wrap; }
+.hw-primary, .hw-secondary {
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-colour);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+.hw-primary { background: var(--accent-colour); border-color: var(--accent-colour); color: var(--accent-text-colour); }
+.hw-primary:hover { filter: brightness(1.08); }
+.hw-secondary:hover { background: var(--active-background); }
+.hw-secondary.is-on { background: var(--active-background); border-color: var(--accent-colour); }
+.hw-primary:focus-visible, .hw-secondary:focus-visible { outline: 2px solid var(--accent-colour); outline-offset: 2px; }
+.hw-reflect-head { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; margin-bottom: 0.3rem; }
+.hw-reflect-head .placeholder-subtitle { margin: 0; }
+.hw-editor { margin: 0.4rem 0 0.9rem; padding: 0.7rem 0; border-top: 1px solid var(--line-colour); border-bottom: 1px solid var(--line-colour); }
+.hw-editor-tabs { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+.hw-editor-rows { display: grid; gap: 0.5rem; }
+.hw-editor-row { display: flex; gap: 0.5rem; align-items: center; }
+.hw-editor-row .hw-search { flex: 1; min-width: 0; margin: 0; border-radius: 12px; }
+.hw-editor > .hw-item-actions { justify-content: flex-start; flex-wrap: wrap; }
+
+/* a small dot on the Homework tab while a reflection is waiting */
+@media (max-width: 699px) {
+  .phone-tabs button[data-tab="homework"] { position: relative; }
+  .phone-tabs button[data-tab="homework"][data-due="1"]::after {
+    content: "";
+    position: absolute;
+    top: 0.45rem;
+    left: calc(50% + 0.6rem);
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: var(--accent-colour);
+    box-shadow: 0 0 0 2px var(--surface-background);
+  }
+}
